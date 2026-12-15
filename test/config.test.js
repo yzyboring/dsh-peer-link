@@ -21,6 +21,8 @@ test('normalizes defaults and peer URLs', () => {
   assert.equal(config.requestTimeoutMs, 10000)
   assert.equal(config.rateLimitPerMinute, 60)
   assert.equal(config.pollIntervalMs, 0)
+  assert.equal(config.lanEnabled, true)
+  assert.equal(config.remotePassword, undefined)
   assert.equal(config.peers[1].caFile, 'C:\\certs\\ca.pem')
   assert.equal(inboxTitleFor('office'), 'DSH Peer Inbox · office')
 })
@@ -91,7 +93,7 @@ test('requires a node name and validates names and listen fields', () => {
   )
 })
 
-test('rejects invalid peer URLs, tokens, duplicate names/tokens, and self-name', () => {
+test('rejects invalid peer URLs, tokens, and duplicate names/tokens, but allows same-name nodes', () => {
   const base = { name: 'office' }
   assert.throws(
     () => normalizeConfig({ ...base, peers: [{ name: 'lab', url: 'ftp://host:1234', token: TOKEN_A }] }),
@@ -109,10 +111,11 @@ test('rejects invalid peer URLs, tokens, duplicate names/tokens, and self-name',
     () => normalizeConfig({ ...base, peers: [{ name: 'lab', url: 'http://host:1234', token: 'short' }] }),
     /16–512/,
   )
-  assert.throws(
-    () => normalizeConfig({ ...base, peers: [{ name: 'office', url: 'http://host:1234', token: TOKEN_A }] }),
-    /must differ from this node name/,
-  )
+  const sameName = normalizeConfig({
+    ...base,
+    peers: [{ name: 'office', url: 'http://host:1234', token: TOKEN_A }],
+  })
+  assert.equal(sameName.peers[0].name, 'office')
   assert.throws(
     () => normalizeConfig({
       ...base,
@@ -137,6 +140,16 @@ test('rejects invalid peer URLs, tokens, duplicate names/tokens, and self-name',
     () => normalizeConfig({ ...base, peers: [{ name: 'lab', url: 'http://host:1234', token: TOKEN_A, caFile: 'ca.pem' }] }),
     /caFile is only meaningful with an https:\/\/ URL/,
   )
+})
+
+test('validates the LAN switch and optional remote pairing password', () => {
+  assert.equal(normalizeConfig({ name: 'office' }).lanEnabled, true)
+  assert.equal(normalizeConfig({ name: 'office', lanEnabled: false }).lanEnabled, false)
+  assert.throws(() => normalizeConfig({ name: 'office', lanEnabled: 'yes' }), /lanEnabled must be a boolean/)
+  assert.equal(normalizeConfig({ name: 'office', remotePassword: '  remote-pass-123  ' }).remotePassword, 'remote-pass-123')
+  assert.throws(() => normalizeConfig({ name: 'office', remotePassword: 'short' }), /8–128/)
+  assert.throws(() => normalizeConfig({ name: 'office', remotePassword: 'has\u0000control' }), /control characters/)
+  assert.throws(() => normalizeConfig({ name: 'office', remotePassword: 12345678 }), /non-empty string/)
 })
 
 test('validates numeric bounds and inboxSessionId', () => {
@@ -177,5 +190,34 @@ test('the documented token placeholder is rejected until replaced', () => {
       peers: [{ name: 'lab', url: 'http://192.168.1.20:43871', token: 'REPLACE WITH RANDOM TOKEN' }],
     }),
     /token must be 16–512 visible ASCII characters without whitespace/,
+  )
+})
+
+test('validates the optional public relay configuration fields', () => {
+  const config = normalizeConfig({
+    name: 'office',
+    relayUrl: 'https://relay.example.com/',
+    relaySecret: 'relay-secret-123',
+    relayClientId: 'client_abcdef123456',
+  })
+  assert.equal(config.relayUrl, 'https://relay.example.com')
+  assert.equal(config.relaySecret, 'relay-secret-123')
+  assert.equal(config.relayClientId, 'client_abcdef123456')
+  assert.equal(normalizeConfig({ name: 'office' }).relayUrl, undefined)
+  assert.throws(
+    () => normalizeConfig({ name: 'office', relayUrl: 'https://relay.example.com', relaySecret: 'relay-secret-123' }),
+    /must be set together/,
+  )
+  assert.throws(
+    () => normalizeConfig({ name: 'office', relayUrl: 'ftp://relay.example.com', relaySecret: 'relay-secret-123', relayClientId: 'client_abcdef123456' }),
+    /relayUrl must use http/,
+  )
+  assert.throws(
+    () => normalizeConfig({ name: 'office', relayUrl: 'https://relay.example.com', relaySecret: 'short', relayClientId: 'client_abcdef123456' }),
+    /relaySecret must be 8–512/,
+  )
+  assert.throws(
+    () => normalizeConfig({ name: 'office', relayUrl: 'https://relay.example.com', relaySecret: 'relay-secret-123', relayClientId: 'bad id' }),
+    /relayClientId/,
   )
 })

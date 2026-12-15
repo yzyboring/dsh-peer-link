@@ -1,5 +1,7 @@
 node_modules/
 .tmp-live/
+__pycache__/
+*.pyc
 *.log
 .env
 .env.*

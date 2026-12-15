@@ -4,11 +4,39 @@
 
 Repository: <https://github.com/yzyboring/dsh-peer-link> · License: MIT · GitHub topic: `dsh-plugin`
 
-**DSH Peer Link** (`dsh-peer-link`) is a zero-dependency DeepSeek Harness (DSH) Host plugin that creates a shared-token bidirectional message bridge between two DSH nodes. It exposes three Agent tools and delivers incoming messages into a dedicated inbox session.
+**DSH Peer Link** (`dsh-peer-link`) is a zero-dependency DeepSeek Harness (DSH) Host plugin that creates a shared-token bidirectional message bridge between two DSH nodes. It exposes three Agent tools, delivers incoming messages into a dedicated inbox session, and adds a DSH settings page so you can connect nodes without editing configuration by hand.
+
+## Visual settings (recommended)
+
+After installing and enabling the plugin, open the account menu at the bottom-left of DSH → **Settings** → **DSH Peer Link**. The main page keeps only the common actions:
+
+### LAN discovery and connection
+
+- **Current DSH name**: shows this node's name (default `dsh-node`; editable in Advanced settings). Two nodes may have the same name and still pair.
+- **Listener on by default**: the plugin listens on `0.0.0.0:43871` by default and can be discovered by other DSH nodes on the same LAN.
+- **Automatic scanning**: entering this page scans once, then rescans every 10 seconds; click **Scan again** at any time.
+- **Connect**: click **Connect** next to a discovered node; the other DSH shows a **Pairing request**, where you click **Allow**. Both sides generate and exchange a shared token, save each other as peers, and hot-reload. The waiting page refreshes and reports **Paired**.
+- **Turn off**: the **Turn off** button on the main page stops LAN discovery and pairing. Other DSH nodes can no longer discover or start pairing with this node; existing manual peers and public-relay connections are unaffected. Click **Turn on** to resume.
+
+LAN discovery uses UDP `43872` and runs with the plugin whenever LAN discovery and connection are on and a suitable listener exists. One-click pairing currently supports HTTP listeners only and uses LAN HTTP, so use it only on trusted networks. Configure TLS in Advanced settings if you need an HTTPS listener.
+
+### Public relay (both nodes behind NAT)
+
+When both DSH nodes are behind NAT but can reach the internet, connect both outbound to the same public relay server. No public IP, port forwarding, or manual node-name/token entry is needed.
+
+1. Deploy `relay/server.py` from this repository on a public server (a zero-third-party-dependency Python 3 relay listening on HTTPS port `443`; see `relay/README.md`).
+2. Install DSH Peer Link on both DSH nodes, open Settings → DSH Peer Link → **Public relay**, enter the same **Relay server address** (for example `https://your-public-ip`) and **Relay connection password**, then click **Connect to relay**.
+3. Both nodes only make outbound HTTPS requests. The relay groups clients that share a password and hands them per-peer route tokens. The plugin adds the discovered peer, saves it, and enables pull polling (`pollIntervalMs` at least `1000`). One node shows “waiting for the other DSH”; when the second joins it appears online automatically.
+
+The relay only provides a group directory and message forwarding. Messages are terminated at the relay over HTTPS and queued in memory (not end-to-end encrypted; the relay operator can read message contents). Directory and queue state is cleared on relay restart, but clients re-register automatically.
+
+**Advanced settings** keeps manual configuration and detailed status: listener switch/address/port, TLS, CA file, polling, manual peers, token generation/copy, limits, pinned inbox Session ID, online status, **Check connection**, **Prepare inbox**, **Save and apply**, and **Reload**. Saving hot-reloads the plugin and drops messages waiting in memory. When the page is unavailable (for example on a headless deployment without a Web UI), use the manual configuration below.
 
 ## What it does
 
-- Each DSH node configures a node name (`name`) and a shared token (`token`); configure `listen` and peer `url` entries for your topology.
+- Each DSH node has a node name (`name`) and a shared token (`token`); configure `listen` and peer `url` entries for your topology. The two nodes may use the same node name.
+- **LAN auto-discovery**: listening and discovery are on by default; opening the settings page scans for nearby DSH nodes, and other DSH nodes can discover this one too. Click “Connect”, approve once on the other side, and both peer entries and a token are saved.
+- **One-click public relay**: both private DSH nodes connect to the same relay address with the same connection password; the relay discovers the peer and issues tokens, and the plugin saves the peer and enables polling automatically. Both nodes use outbound HTTPS only; no inbound port is needed.
 - **Direct LAN**: when both nodes can reach the other's listener, messages use direct bidirectional POST requests with low latency.
 - **Only one node publicly reachable**: the public node listens and stores messages waiting for delivery, while the private node sets `pollIntervalMs` and polls the public node. The private side needs neither a public IP nor an inbound port; both directions work.
 - Agents use three tools:
@@ -19,7 +47,7 @@ Repository: <https://github.com/yzyboring/dsh-peer-link> · License: MIT · GitH
 
 > Important: a successful `peer_send` receipt only means the remote inbox accepted or queued the message; it does **not** mean the remote Agent has replied. The peer Agent can reply with the same `peer_send` tool, which in turn wakes this node's inbox Agent as a new input.
 
-## Install and configure
+## Install and manual configuration
 
 This repository is a DSH bundle (package `dsh-peer-link`, display name **DSH Peer Link**). In DSH's **Plugins** page, use **Add plugin** to add this directory, or call `plugin_manager`'s `install_bundle` with this directory's absolute path. You can also clone the public repository first:
 
@@ -27,9 +55,9 @@ This repository is a DSH bundle (package `dsh-peer-link`, display name **DSH Pee
 git clone https://github.com/yzyboring/dsh-peer-link.git
 ```
 
-By default the plugin binds no port and has no peers.
+After installation and activation, the plugin listens on `0.0.0.0:43871` with LAN discovery on and no preset peers. You can turn LAN discovery and pairing off at the top of the settings page.
 
-Configuration lives in the current profile's `cordis.patch.yml`: find or add a row with `id: dsh-peer-link` and **replace its complete `config`**. If a row with that id already exists, edit it rather than adding another one. All fields are strictly validated; an unknown field or invalid value prevents the plugin from loading and reports a clear error.
+If you do not use the settings page, configuration lives in the current profile's `cordis.patch.yml`: find or add a row with `id: dsh-peer-link` and **replace its complete `config`**. If a row with that id already exists, edit it rather than adding another one. All fields are strictly validated; an unknown field or invalid value prevents the plugin from loading and reports a clear error.
 
 ### 1) Direct LAN
 
@@ -134,30 +162,37 @@ Address and TLS notes:
 - Nginx, Caddy, or a tunnel may also terminate TLS publicly and forward to DSH's listener. In that case A does not need `listen.tls`, but it **must change `listen.host` from `0.0.0.0` to `127.0.0.1`** and block `43871` from public access in the firewall/security group. Otherwise clients can bypass HTTPS and connect directly to DSH's plaintext HTTP listener, exposing tokens and messages. B must use an `https://` public endpoint and trust its certificate; the reverse proxy must forward `/dsh-peer-link/v1/` to A's listener port.
 - For router port forwarding, forward public `43871` to A's `43871` and allow it in the cloud firewall. B needs no inbound rule.
 - **Do not use plaintext HTTP directly on the public internet**: Bearer tokens and message contents travel in cleartext. Use HTTPS (built-in TLS or a trusted reverse proxy/tunnel) and keep tokens private.
-- This plugin does not perform NAT traversal and does not include a standalone relay server. If both ends are behind NAT and neither is publicly reachable, expose one end through Tailscale, FRP, Cloudflare Tunnel, or a similar tunnel first, then use that address with this topology. The address may include a port or domain; `url` still allows only an `http(s)://origin` with no path prefix.
+- The plugin does not perform NAT traversal and does not host a public relay, but it includes a deployable `relay/server.py` (see “Public relay” above). If both ends are behind NAT, prefer the public relay; you can also expose one end through Tailscale, FRP, Cloudflare Tunnel, or a similar tunnel first, then use that address with this topology. The address may include a port or domain; `url` still allows only an `http(s)://origin` with no path prefix.
 
 ### Configuration reference
 
 | Field | Default | Description |
 |---|---|---|
-| `name` | Required | This node's name; at most 48 characters and 48 UTF-8 bytes, allowing only letters, numbers, combining marks, `.`, `_`, and `-`; no whitespace or invisible characters. A peer's `peers[].name` must match it. |
-| `listen` | `null` | `null` or `{ host, port, tls?: { certFile, keyFile } }`. `host: 0.0.0.0` binds all interfaces; `port` is 1–65535. `tls` requires PEM certificate and private-key files. |
+| `name` | Required (bundle default `dsh-node`) | This node's name; at most 48 characters and 48 UTF-8 bytes, allowing only letters, numbers, combining marks, `.`, `_`, and `-`; no whitespace or invisible characters. A peer's `peers[].name` must match it; a node name and a peer name may be the same. |
+| `listen` | Bundle default `{ host: '0.0.0.0', port: 43871 }`; `null` when omitted | `null` or `{ host, port, tls?: { certFile, keyFile } }`. `host: 0.0.0.0` binds all interfaces; `port` is 1–65535. `tls` requires PEM certificate and private-key files. |
 | `peers` | `[]` | Peer list. Each entry is `{ name, token, url?, caFile? }`: `name` follows the same naming rules as above; an omitted or null `url` makes the peer pull-only; `caFile` verifies a custom HTTPS CA. |
 | `pollIntervalMs` | `0` | 0 disables polling. A positive value polls every peer with a `url` for pending messages and acknowledges them. Minimum 250, maximum 60000. |
 | `inboxSessionId` | Unset | Explicitly binds this node's inbox to a Session ID; when set, title lookup and auto-creation are skipped. Use it to pin an existing session or when automatic lookup fails. |
 | `maxMessageBytes` | `16384` | UTF-8 byte limit for one message body, at most 65536. Both sender and receiver enforce it; the HTTP request-body budget allows for worst-case JSON escaping. |
 | `requestTimeoutMs` | `10000` | Outbound HTTP(S) request timeout; 1000–60000. Status probes use a shorter timeout capped at 3000 ms. |
 | `rateLimitPerMinute` | `60` | Message delivery requests allowed per authenticated peer per minute; 1–600. Requests are counted before parsing/validation, so malformed, oversized, duplicate, or conflicting POSTs also consume quota; exceeding the limit returns 429 with a retry delay. |
+| `lanEnabled` | `true` | Enables LAN discovery and pairing. Setting it to `false` hides this node from scans and blocks new LAN pairing, while leaving the listener, existing manual peers, and public-relay connections unchanged. |
+| `relayUrl` | Unset | HTTP(S) origin of the public relay (normally `https://public-ip` or a domain). Must be set together with `relaySecret` and `relayClientId`. |
+| `relaySecret` | Unset | Relay connection password (8–512 visible ASCII characters); stored in this node's profile and sent only in HTTPS request bodies. |
+| `relayClientId` | Unset | Random client ID assigned by the relay for directory sync and per-peer token issuance. |
 
 Notes:
 
 - `peers[].url` accepts only an `http://` or `https://` origin (no username/password, path, query, or fragment).
 - `token` must contain at least 16 visible ASCII characters; different peers cannot share one token.
+- Peer names must be unique, but a peer name may equal the local node name; tokens must still be unique.
 - Cordis strictly validates the configuration; unknown fields, a missing `name`, invalid URLs, duplicate names/tokens, and similar mistakes prevent the plugin from loading with a clear error.
 - After configuration changes, DSH reloads this plugin. Pending messages are held in memory and are lost on reload or restart; make sure no unacknowledged queue remains before changing config.
 - The inbox is discovered by **exact title** `DSH Peer Inbox · <name>`. Changing `name` creates a new inbox under the new title on next use; the old inbox is not migrated or deleted.
 - Automatic discovery skips archived inboxes with the same title, so archiving the inbox and then receiving a message may create a new same-titled session. To pause receiving, disable the plugin, remove `peers`, or disable the corresponding pushes. If you pinned `inboxSessionId`, an archived target produces an error asking you to unarchive it.
 - With both `listen: null` and `pollIntervalMs: 0`, the node can neither accept direct pushes nor poll; the log warns `cannot receive messages`. This configuration is usable for send-only nodes, but peers cannot deliver messages to this node.
+- `lanEnabled: false` disables only LAN discovery and pairing; it does not disable the listener or change `peers`, `pollIntervalMs`, or the relay connection. A relay one-click connection sets the local `pollIntervalMs` to at least `1000` and adds the relay-issued peer entries to `peers`.
+- In relay mode, `peers[].url` points at the relay origin and `peers[].token` is a per-direction token issued by the relay for that pair. The plugin calls `/relay/register` in the background every 5 seconds to sync the directory; peers are added or removed automatically. The older single-public-DSH `remotePassword` / `/remote-pair` configuration remains accepted for compatibility, but the settings page no longer offers it.
 
 ## Agent tools
 
@@ -181,16 +216,19 @@ Inbox messages use DSH's native `agent-message` source with the `relay` form; th
 
 ## Security model
 
-- Apart from necessary error responses, every endpoint requires `Authorization: Bearer <token>`; tokens are compared in constant time using SHA-256 digests.
+- Apart from necessary error responses and the relay service's own `/relay/register` (authenticated by the relay connection password), every peer endpoint on the plugin itself requires `Authorization: Bearer <token>`; tokens are compared in constant time using SHA-256 digests.
+- The settings-page endpoints (`/api/peer-link/state`, `/api/peer-link/save`, `/api/peer-link/inbox`, `/api/peer-link/lan`, `/api/peer-link/remote-connect`) use DSH's owner-only exact Fetch routes, so non-owner Peers cannot read tokens or change configuration; responses are not cached. Tokens shown or edited on the page are sent only to the local owner browser.
+- LAN discovery runs on UDP `43872` whenever `lanEnabled` is true and a discoverable HTTP listener exists; it starts with the plugin, and turning it off in the main page stops discovery and pairing. Pairing requires explicit **Allow** on the receiving node; a LAN broadcast by itself is never trusted. Discovery and pending-request snapshots contain no pairing tokens. Pairing messages carry a one-time high-entropy request ID bound to the selected token; one-click LAN pairing uses LAN HTTP/UDP and is intended for trusted networks only.
 - The `peers` entry matching the token determines the authenticated sender identity; `from` in the body must equal that name or the request gets 403. Forged senders and another peer's token do not work.
-- Only fixed endpoints are exposed: `GET /dsh-peer-link/v1/info`, `POST /dsh-peer-link/v1/messages`, `GET /dsh-peer-link/v1/pending`, and `POST /dsh-peer-link/v1/ack`. The plugin exposes no DSH Web management port, file access, or general proxy capability.
+- The plugin's own listener still exposes only fixed endpoints: `GET /dsh-peer-link/v1/info`, `POST /dsh-peer-link/v1/messages`, `GET /dsh-peer-link/v1/pending`, `POST /dsh-peer-link/v1/ack`, and the legacy `POST /dsh-peer-link/v1/remote-pair`, which exists only while `remotePassword` is set. The plugin exposes no DSH Web management port, file access, or general proxy capability.
+- The public relay `relay/server.py` uses its own random key to issue per-direction HMAC tokens. `/relay/register` requires the relay connection password (constant-time SHA-256 comparison and per-IP rate limiting), and message calls must carry the matching token. The relay serves only HTTPS 443 with TLS 1.2+; its directory, message queues, and registration state are in memory (queue cap 500 per recipient, messages expire after 1 hour, presence records after 10 minutes). The relay operator can read message contents; this is not end-to-end encryption.
 - Message text is limited to 16 KiB by default, with a hard HTTP request-body limit; each peer may send 60 messages per minute by default; outbound requests time out; peer message IDs use a bounded deduplication cache (512 per node), so duplicate IDs are delivered once and a reused ID with different text returns 409.
 - **Receiving a message actually wakes the local Agent and consumes model tokens**; the inbox uses the local default Agent preset and permissions (the same default permissions as a new session opened by the user). Remote content enters that session as a user-role message, so pair only with trusted DSH nodes and protect tokens. Do not grant excessive permissions to a session used for untrusted semantics. If a token is suspected compromised, change the token on both sides and reload the plugin; consider also changing `name`/ports/firewall rules.
 - **Automatic reply loops**: both nodes may call `peer_send` after receiving a message, repeatedly waking each other and consuming tokens. The relay notice and tool descriptions ask for substantive replies only and forbid acknowledgement-only replies. A model may still ignore that; when running unattended, pair carefully and remove the peer/disable the plugin or restrict inbox-session permissions if needed. The plugin has no built-in hop limit.
 - **Data flow**: message bodies are stored in the inbox session log and sent to the model provider used by that session. TLS between the DSH nodes protects only node-to-node transport; it does not change how the model provider handles data.
 - Public networks require HTTPS or a trusted tunnel; plaintext HTTP exposes tokens and messages on the wire. When the listener binds beyond loopback without TLS, the plugin logs a cleartext warning.
 - The pending queue and deduplication cache are in memory; process restart loses unacknowledged queued messages. If B received a message but has not acknowledged it, the next poll resends it; B's deduplication cache prevents common duplicates, but that record is also cleared on restart.
-- No attachments/files, rich text, multi-peer broadcast, NAT traversal, built-in public relay, or durable offline queue. An outbox with more than 256 unacknowledged messages rejects new messages (`outbox_full`) to bound memory.
+- No attachments/files, rich text, multi-peer broadcast, automatic NAT traversal, managed public relay, or durable offline queue. An outbox with more than 256 unacknowledged messages rejects new messages (`outbox_full`) to bound memory.
 
 ## Troubleshooting
 
@@ -211,7 +249,7 @@ Requires Node.js 22+; the project has no third-party runtime dependencies and no
 
 ```powershell
 npm run check   # node --check syntax validation for all runtime modules
-npm test        # config, inbox, transport, pull queue, tools, TLS tests
+npm test        # config, inbox, transport, pull queue, tools, TLS, settings API, LAN discovery, relay and remote-pairing tests
 ```
 
 Test coverage includes:
@@ -224,12 +262,19 @@ Test coverage includes:
 - clearing a previous error after recovery, polling status fields;
 - TLS (self-signed CA + `caFile` verification) and rejection without the CA;
 - argument validation and signal/caller identity forwarding for all three tools.
+- settings API state reads, validation/save behavior, error mapping, inbox preparation, plus client bundle page/icon registration and Chinese/English dictionary parity.
+- LAN discovery: name/token checks, discovery and pairing requests, adding the peer after remote approval, rejection notification, unavailable-listener errors, and snapshots that never expose pairing tokens.
+- Remote pairing: password-authenticated pairing requests, the public node automatically adding a pull-only peer, the caller adding a peer with a URL and enabling polling, and wrong passwords being rejected.
+- Public relay: relay-origin normalization, directory merging/removal, client registration and wrong-password handling, per-peer tokens, and saved `pollIntervalMs`; relay-side directory, queue, ack, and password rejection were verified with a local protocol check.
 
 Source layout:
 
 | File | Role |
 |---|---|
 | `index.js` | Cordis plugin entry; wires config, inbox, listener service, and tools. |
+| `client.js` | Browser half of the DSH settings page: node/peer forms, templates, status, save, and probe actions. |
+| `lib/ui-api.js` | Owner-only settings API: read state, validate and save config, prepare the inbox. |
+| `lib/lan-discovery.js` | LAN UDP discovery and pairing: on-demand discovery port, explicit approval, token exchange, and automatic peer addition. |
 | `lib/config.js` | Config defaults, strict validation, Standard Schema adapter, inbox-title rules. |
 | `lib/transport.js` | Authenticated HTTP(S) listener routes, limits, rate limiting, deduplication, and outbound client. |
 | `lib/inbox.js` | Discovery/creation/waking of the dedicated inbox Session via `ctx.sessionController`. |
@@ -240,7 +285,7 @@ Source layout:
 | `cordis.patch.yml` | Default bundle row (no listener, no peers). |
 | `locale/*.json`, `icon.svg` | Plugin Manager display resources. |
 
-Compatibility: `engines.dsh` is `^0.3.0-rc.2` (implemented and verified against the Host/Service APIs of the running DSH `0.3.0-rc.2`).
+Compatibility: `engines.dsh` is `^0.3.0-rc.2` (implemented and verified against the Host/Service APIs of the running DSH `0.3.0-rc.2`). Version `1.1.0` adds the visual settings page, its owner-only API, and LAN auto-discovery/pairing; the configuration shape is unchanged.
 
 ## License
 

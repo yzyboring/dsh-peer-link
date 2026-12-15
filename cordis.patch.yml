@@ -1,10 +1,13 @@
-# dsh-peer-link 的挂载声明。默认不监听端口，也不包含任何对端，
-# 安装后不会主动开放网络；请按 README 在 profile 的 cordis.patch.yml
-# 里覆盖本行的 config，填写本机 name、listen 与 peers。
+# dsh-peer-link 的挂载声明。默认开启局域网监听（0.0.0.0:43871）与
+# 局域网自动发现，不包含任何对端。可在设置页关闭局域网发现/配对；
+# 公网或不可信网络请按 README 配置 HTTPS 后再使用。
 - insert:
     - id: dsh-peer-link
       name: dsh-peer-link
       config:
         name: dsh-node
-        listen: null
+        listen:
+          host: 0.0.0.0
+          port: 43871
         peers: []
+        lanEnabled: true

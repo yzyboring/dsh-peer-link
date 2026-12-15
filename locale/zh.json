@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DSH Peer Link",
-    "description": "为两台 DSH 提供带共享令牌的双向消息通道。局域网内两端可直接互发；跨网络时只需一端公网可达：公网端监听，内网端设置 pollIntervalMs 主动轮询，内网端无需开放入站端口。Agent 可使用 peer_status、peer_send、peer_inbox 三个工具，消息会进入专用会话“DSH Peer Inbox · 节点名”并唤醒该会话的 Agent。请在本插件的 name、listen、listen.tls、peers（省略某对端的 url 表示由对方轮询取件）与限额配置项中完成设置。回执不等于对方已回复；delivered=false、queued=true 仅表示消息在本端内存待投递队列中，重启会丢失，需等对端轮询确认后 queued_messages 才会清零。可用 message_id 安全重试。收到消息会消耗模型 token 并可能使用收件箱会话工具，请避免自动回复循环。不支持 NAT 穿透、公网中继、附件，也不保证跨重启不丢消息。"
+    "description": "为两台 DSH 提供带共享令牌的双向消息通道。局域网内两端可直接互发；跨网络时，两端都在内网可都主动连接同一个自行部署的公网中继（HTTPS），也支持一端公网可达、另一端设置 pollIntervalMs 主动轮询。Agent 可使用 peer_status、peer_send、peer_inbox 三个工具，消息会进入专用会话“DSH Peer Inbox · 节点名”并唤醒该会话的 Agent。可在 DSH 的 设置 → DSH Peer Link 页面中一键扫描局域网、连接公网中继、配对并查看连接状态，也可手动填写节点、对端、令牌、监听/TLS 与轮询，无需手写配置。回执不等于对方已回复；delivered=false、queued=true 仅表示消息在本端内存待投递队列中，重启会丢失，需等对端轮询确认后 queued_messages 才会清零。可用 message_id 安全重试。收到消息会消耗模型 token 并可能使用收件箱会话工具，请避免自动回复循环。不支持自动 NAT 穿透、托管的公共中继、附件，也不保证跨重启不丢消息。"
   }
 }

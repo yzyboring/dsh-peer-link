@@ -2,6 +2,9 @@ import { Config, normalizeConfig } from './lib/config.js'
 import { PeerInbox } from './lib/inbox.js'
 import { PeerLink } from './lib/peer-link.js'
 import { createTools } from './lib/tools.js'
+import { LanDiscovery } from './lib/lan-discovery.js'
+import { registerUiApi } from './lib/ui-api.js'
+import { mergeRelayPeers, registerRelay } from './lib/relay.js'
 
 /** Cordis plugin name. */
 export const name = 'dsh-peer-link'
@@ -23,6 +26,16 @@ export { Config }
 export function apply(ctx, rawConfig) {
   const config = normalizeConfig(rawConfig)
   const optional = (serviceName) => typeof ctx.get === 'function' ? ctx.get(serviceName) : undefined
+  // Sockets opened from a plugin's activation effect inherit DSH's HMR
+  // AsyncLocalStorage context. Config edits made in their event handlers must
+  // leave that context first or HMR will reject them as nested transactions.
+  const runOutsideHmr = (callback) => {
+    const hmr = optional('hmr')
+    if (hmr !== undefined && hmr.executing !== undefined && typeof hmr.executing.exit === 'function') {
+      return hmr.executing.exit(callback)
+    }
+    return callback()
+  }
   const inbox = new PeerInbox({
     sessionController: ctx.sessionController,
     workspaceRegistry: optional('workspaceRegistry'),
@@ -30,7 +43,46 @@ export function apply(ctx, rawConfig) {
     config,
     logger: ctx.logger,
   })
-  const link = new PeerLink({ config, inbox, logger: ctx.logger })
+
+  const commitConfig = async (next) => {
+    const editor = optional('configEditor')
+    const entry = ctx.fiber?.entry
+    if (editor === undefined || entry === undefined) {
+      throw new Error('This deployment has no editable profile configuration.')
+    }
+    await runOutsideHmr(() => editor.edit(entry, () => next))
+  }
+
+  let remotePairing
+  if (config.remotePassword !== undefined) {
+    remotePairing = {
+      password: config.remotePassword,
+      prepare({ name, token }) {
+        const existing = config.peers.find((peer) => peer.name === name)
+        if (existing !== undefined) {
+          if (existing.token === token) return { already: true }
+          if (existing.url !== undefined) {
+            throw new Error(`A direct peer named "${name}" is already configured.`)
+          }
+          return {
+            already: false,
+            next: normalizeConfig({
+              ...config,
+              peers: [...config.peers.filter((peer) => peer.name !== name), { name, token }],
+            }),
+          }
+        }
+        const next = normalizeConfig({
+          ...config,
+          peers: [...config.peers, { name, token }],
+        })
+        return { already: false, next }
+      },
+      commit: commitConfig,
+    }
+  }
+
+  const link = new PeerLink({ config, inbox, logger: ctx.logger, remotePairing })
 
   // A poll-only node has listen: null but still needs start() for its pull loop.
   // Listener shutdown, polling abort, and active sockets are awaited on unload.
@@ -44,4 +96,66 @@ export function apply(ctx, rawConfig) {
   for (const tool of createTools({ link })) {
     ctx.tools.register(tool)
   }
+
+  const addLanPeer = async ({ name, url, token }) => {
+    if (config.peers.some((peer) => peer.name === name && peer.url === url && peer.token === token)) return
+    const next = normalizeConfig({
+      ...config,
+      peers: [...config.peers, { name, url, token }],
+    })
+    await commitConfig(next)
+  }
+  const lan = new LanDiscovery({ config, addPeer: addLanPeer, logger: ctx.logger })
+  ctx.effect(async () => {
+    if (config.lanEnabled !== false) {
+      try {
+        await lan.ensureStarted()
+      } catch (error) {
+        ctx.logger?.warn?.(`[dsh-peer-link] LAN discovery is inactive: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    return async () => {
+      await lan.stop()
+    }
+  }, 'dsh-peer-link: LAN discovery lifecycle')
+
+  if (config.relayUrl !== undefined) {
+    ctx.effect(() => {
+      let disposed = false
+      let syncing = false
+      const sync = async () => {
+        if (disposed || syncing) return
+        syncing = true
+        try {
+          const directory = await registerRelay({
+            url: config.relayUrl,
+            secret: config.relaySecret,
+            clientId: config.relayClientId,
+            name: config.name,
+            timeoutMs: Math.min(config.requestTimeoutMs, 15_000),
+          })
+          if (disposed) return
+          const next = mergeRelayPeers(config, { url: config.relayUrl, peers: directory.peers })
+          if (next !== null) await commitConfig(next)
+        } catch (error) {
+          if (!disposed) {
+            ctx.logger?.debug?.(`[dsh-peer-link] Relay directory sync failed: ${error instanceof Error ? error.message : String(error)}`)
+          }
+        } finally {
+          syncing = false
+        }
+      }
+      void sync()
+      const timer = setInterval(() => { void sync() }, 5_000)
+      timer.unref?.()
+      return () => {
+        disposed = true
+        clearInterval(timer)
+      }
+    }, 'dsh-peer-link: relay directory sync')
+  }
+
+  // The visual settings page is optional: Profiles without the Web API keep
+  // the normal listener, polling loop, and Agent tools.
+  registerUiApi(ctx, { config, link, lan })
 }
