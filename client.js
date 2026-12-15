@@ -131,13 +131,18 @@ window.__ModuleLoader__.load({
       errInboxId: '必须是非空的可见会话 ID',
       lanTitle: '局域网自动发现',
       lanDescription: '同一局域网内会主动发现其他 DSH，不用手动填写地址或令牌。',
+      lanWifiHint: '开启后，同一局域网内的 DSH 可以发现本机并发起配对。',
       pairedTitle: '已配对节点',
       pairedSummary: '共 {total} 个 · {online} 个在线',
       pairedNone: '还没有已配对节点。',
       pairedViaRelay: '公网中继',
       pairedViaDirect: '直连',
       pairedViaPull: '仅拉取',
-      lanNoUnpaired: '没有发现未配对的新 DSH；已配对的节点见下方“已配对节点”。',
+      myNetworksTitle: '我的网络',
+      myNetworksSummary: '中继 {relays} 个 · DSH {total} 个 · 在线 {online} 个',
+      networksNone: '还没有已连接的网络或 DSH。',
+      relayDshCount: '已配对 {count} 个 DSH',
+      lanNoUnpaired: '没有发现未配对的新 DSH；已配对的节点见下方“我的网络”。',
       lanNeedListener: '本机还没有向局域网开放监听。',
       lanNeedListenerHint: '点击后会使用 0.0.0.0 的 HTTP 监听（默认端口 43871）并开始扫描；仅建议在可信局域网使用。',
       lanEnable: '开启并扫描局域网',
@@ -184,12 +189,13 @@ window.__ModuleLoader__.load({
       lanAutoHint: '进入本页后会主动扫描一次，之后每 10 秒自动重新扫描。',
       lanFootnote: '发现使用 UDP 43872；关闭本区开关后不再被发现或配对；配对使用局域网 HTTP，请只在可信网络中使用。',
       wanTitle: '公网中继',
+      wanAddTitle: '添加中继网络',
       wanDescription: '每台中继用一个连接密码区分一组：使用相同中继地址和连接密码的 DSH 会自动互相发现并对端。可同时添加多个中继，各组互不串组，不需要公网 IP 或端口映射。',
       wanPasswordLabel: '本机远程连接密码（公网端设置）',
       wanPasswordHint: '设置后，另一台 DSH 可用你的公网地址 + 此密码自动连接本机；留空并保存则关闭远程自动配对。',
       wanPasswordPlaceholder: '至少 8 个字符',
       wanSavePassword: '保存密码',
-      wanConnectTitle: '添加或连接中继',
+      wanConnectTitle: '添加中继网络',
       wanAddressLabel: '中继服务器地址',
       wanAddressPlaceholder: 'https://中继地址',
       wanConnectPasswordLabel: '中继连接密码',
@@ -202,7 +208,7 @@ window.__ModuleLoader__.load({
       relayConnectedTo: '中继地址：',
       relayConfiguredTitle: '已配置中继',
       relayConnectedDsh: '已连接 DSH：',
-      editRelay: '编辑',
+      editRelay: '编辑中继',
       removeRelay: '删除中继',
       relayRemoved: '已移除中继。',
       wanEditTitle: '编辑中继',
@@ -338,13 +344,18 @@ window.__ModuleLoader__.load({
       errInboxId: 'must be a non-empty visible Session ID',
       lanTitle: 'LAN auto-discovery',
       lanDescription: 'Other DSH nodes on the same LAN are discovered automatically; no addresses or tokens to type.',
+      lanWifiHint: 'When on, DSH nodes on the same LAN can discover this node and request pairing.',
       pairedTitle: 'Paired nodes',
       pairedSummary: '{total} paired · {online} online',
       pairedNone: 'No paired nodes yet.',
       pairedViaRelay: 'Public relay',
       pairedViaDirect: 'Direct',
       pairedViaPull: 'Pull only',
-      lanNoUnpaired: 'No new unpaired DSH nodes found; paired nodes are listed in “Paired nodes” below.',
+      myNetworksTitle: 'My networks',
+      myNetworksSummary: '{relays} relays · {total} DSH · {online} online',
+      networksNone: 'No connected networks or DSH nodes yet.',
+      relayDshCount: '{count} paired DSH',
+      lanNoUnpaired: 'No new unpaired DSH nodes found; paired nodes are listed in “My networks” below.',
       lanNeedListener: 'This node is not listening on the LAN yet.',
       lanNeedListenerHint: 'This enables an HTTP listener on 0.0.0.0 (default port 43871) and starts scanning. Use it only on a trusted LAN.',
       lanEnable: 'Enable and scan LAN',
@@ -391,12 +402,13 @@ window.__ModuleLoader__.load({
       lanAutoHint: 'Entering this page scans once, then rescans automatically every 10 seconds.',
       lanFootnote: 'Discovery uses UDP 43872; turning this section off hides this node and blocks pairing; LAN pairing uses HTTP, so use it only on trusted networks.',
       wanTitle: 'Public relay',
+      wanAddTitle: 'Add relay network',
       wanDescription: 'Each relay password identifies one group: DSH nodes using the same relay URL and connection password discover and pair automatically. Add several relays at once; groups stay isolated, with no public IP or port forwarding needed.',
       wanPasswordLabel: 'This node’s remote connection password (public node)',
       wanPasswordHint: 'When set, another DSH can connect here using your public address and this password. Clear it and save to disable remote auto-pairing.',
       wanPasswordPlaceholder: 'At least 8 characters',
       wanSavePassword: 'Save password',
-      wanConnectTitle: 'Add or connect a relay',
+      wanConnectTitle: 'Add relay network',
       wanAddressLabel: 'Relay server address',
       wanAddressPlaceholder: 'https://relay-address',
       wanConnectPasswordLabel: 'Relay connection password',
@@ -409,7 +421,7 @@ window.__ModuleLoader__.load({
       relayConnectedTo: 'Relay address: ',
       relayConfiguredTitle: 'Configured relays',
       relayConnectedDsh: 'Connected DSH: ',
-      editRelay: 'Edit',
+      editRelay: 'Edit relay',
       removeRelay: 'Delete relay',
       relayRemoved: 'Relay removed.',
       wanEditTitle: 'Edit relay',
@@ -724,6 +736,27 @@ window.__ModuleLoader__.load({
         h('circle', { cx: 18, cy: 17, r: 2.4 }),
         h('path', { d: 'M8.2 11.1 15.8 8M8.2 12.9l7.6 3.1' }),
       )
+    }
+
+    function WifiIcon({ size = 18 }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+        h('path', { d: 'M12 20h.01' }),
+        h('path', { d: 'M2 8.82a15 15 0 0 1 20 0' }),
+        h('path', { d: 'M5 12.86a10 10 0 0 1 14 0' }),
+        h('path', { d: 'M8.5 16.43a5 5 0 0 1 7 0' }),
+      )
+    }
+
+    function CheckIcon({ size = 18 }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      }, h('path', { d: 'M20 6 9 17l-5-5' }))
     }
 
     function PeerLinkSettingsPage(props) {
@@ -1303,6 +1336,24 @@ window.__ModuleLoader__.load({
         && !isLoopbackHost(listen.host ?? '')
         && !String(listen.host ?? '').includes(':')
       const lanContent = []
+      lanContent.push(h('div', { className: 'dshpl-wifi-head', key: 'wifi-head' },
+        h('span', { className: 'dshpl-wifi-icon' }, h(WifiIcon, { size: 22 })),
+        h('div', { className: 'dshpl-wifi-info' },
+          h('strong', { className: 'dshpl-wifi-title' }, t('lanTitle')),
+          h('div', { className: 'dshpl-hint' }, lan?.discovering === true ? t('lanScanning') : t('lanWifiHint')),
+        ),
+        h('label', { className: 'dshpl-switch' },
+          h('input', {
+            type: 'checkbox',
+            role: 'switch',
+            checked: lanEnabledSetting,
+            disabled: saving || lanBusy !== null,
+            'aria-label': t('lanTitle'),
+            onChange: () => { void toggleLanEnabled() },
+          }),
+          h('span', { className: 'dshpl-switch-track' }),
+        ),
+      ))
       lanContent.push(h('div', { className: 'dshpl-main-row', key: 'lan-identity' },
         h('div', { className: 'dshpl-name-editor' },
           h('label', { className: 'dshpl-kv-label', htmlFor: 'dshpl-main-name' }, t('currentDshName')),
@@ -1331,12 +1382,6 @@ window.__ModuleLoader__.load({
             }, t('saveName')),
           ),
         ),
-        h('button', {
-          type: 'button',
-          className: 'dshpl-btn',
-          disabled: saving || lanBusy !== null,
-          onClick: () => { void toggleLanEnabled() },
-        }, lanEnabledSetting ? t('turnOffLan') : t('turnOnLan')),
       ))
       lanContent.push(h('div', { className: 'dshpl-hint', key: 'name-rename-hint' }, t('nameRenameHint')))
       if (!lanEnabledSetting) {
@@ -1356,7 +1401,6 @@ window.__ModuleLoader__.load({
           }, t('lanEnable')),
         ))
       } else {
-        lanContent.push(h('div', { className: 'dshpl-hint', key: 'lan-on-hint' }, t('lanToggleOnHint')))
         lanContent.push(h('div', { className: 'dshpl-lan-toolbar', key: 'lan-toolbar' },
           h('span', { className: 'dshpl-hint' }, `${t('lanDescription')} ${t('lanAutoHint')}`),
           h('button', {
@@ -1418,6 +1462,7 @@ window.__ModuleLoader__.load({
                 }, t('lanConnect'))
               }
               return h('div', { className: 'dshpl-lan-node', key: node.instanceId },
+                h('span', { className: 'dshpl-net-icon' }, h(WifiIcon, { size: 18 })),
                 h('div', { className: 'dshpl-lan-node-info' },
                   h('strong', null, node.name),
                   h('code', { className: 'dshpl-url' }, node.url),
@@ -1456,48 +1501,113 @@ window.__ModuleLoader__.load({
         lanContent.push(h('div', { className: 'dshpl-hint', key: 'lan-footnote' }, t('lanFootnote')))
       }
       const lanSection = h('section', { className: 'dshpl-group' },
-        h('div', { className: 'dshpl-group-head' },
-          h('h3', { className: 'dshpl-group-title' }, t('lanTitle')),
-          lan?.discovering === true ? h('span', { className: 'dshpl-caption' }, t('lanScanning')) : null,
-        ),
-        h('div', { className: 'dshpl-card' }, lanContent),
+        h('div', { className: 'dshpl-card dshpl-wifi-card' }, lanContent),
       )
 
       const onlinePeerCount = peerStatusList.filter((peer) => peer.status === 'online').length
-      const pairedSummaryText = peerStatusList.length === 0
-        ? null
-        : t('pairedSummary')
-          .replace('{total}', String(peerStatusList.length))
-          .replace('{online}', String(onlinePeerCount))
-      const pairedSection = h('section', { className: 'dshpl-group' },
+      const networkSummaryText = t('myNetworksSummary')
+        .replace('{relays}', String(draft.relays.length))
+        .replace('{total}', String(peerStatusList.length))
+        .replace('{online}', String(onlinePeerCount))
+      const directPeers = peerStatusList.filter((peer) => !draft.relays.some((relay) => relay.url === peer.url))
+      const relayNetRows = draft.relays.map((relay) => {
+        const relayPeers = peerStatusList.filter((peer) => peer.url === relay.url)
+        const onlineCount = relayPeers.filter((peer) => peer.status === 'online').length
+        const blocked = relay.blocked ?? []
+        return h('div', { className: 'dshpl-net-row', key: `relay:${relay.url}` },
+          h('div', { className: 'dshpl-net-head' },
+            h('span', { className: 'dshpl-net-icon' }, h(WifiIcon, { size: 18 })),
+            h('div', { className: 'dshpl-net-main' },
+              h('div', { className: 'dshpl-net-title-line' },
+                h('strong', { className: 'dshpl-net-name' }, relay.url),
+                onlineCount > 0
+                  ? h('span', { className: 'dshpl-badge dshpl-badge-online' }, t('statusOnline'))
+                  : relayPeers.length > 0
+                    ? h('span', { className: 'dshpl-badge dshpl-badge-offline' }, t('statusOffline'))
+                    : null,
+              ),
+              h('div', { className: 'dshpl-net-sub' },
+                relayPeers.length === 0
+                  ? t('relayWaiting')
+                  : t('relayDshCount').replace('{count}', String(relayPeers.length))),
+            ),
+            onlineCount > 0
+              ? h('span', { className: 'dshpl-net-check', 'aria-label': t('statusOnline') }, h(CheckIcon, { size: 18 }))
+              : null,
+          ),
+          relayPeers.length > 0
+            ? h('div', { className: 'dshpl-net-devices' },
+                relayPeers.map((peer) => {
+                  const statusKey = peer.status ?? 'not_probed'
+                  return h('div', { className: 'dshpl-net-device', key: peer.name },
+                    h('strong', { className: 'dshpl-net-device-name' }, peer.name),
+                    h('span', { className: `dshpl-badge dshpl-badge-${statusKey}` }, t(STATUS_KEYS[statusKey] ?? 'statusNotProbed')),
+                    h('button', {
+                      type: 'button',
+                      className: 'dshpl-btn dshpl-btn-small',
+                      disabled: saving || probing,
+                      onClick: () => { void cancelPeer(peer) },
+                    }, t('unpair')),
+                  )
+                }),
+              )
+            : null,
+          blocked.length > 0
+            ? h('div', { className: 'dshpl-hint' }, `${t('relayBlockedPeers')}${blocked.join('、')}${t('relayBlockedHint')}`)
+            : null,
+          h('div', { className: 'dshpl-net-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dshpl-btn dshpl-btn-small',
+              disabled: saving || probing || remoteBusy,
+              onClick: () => { startEditRelay(relay) },
+            }, t('editRelay')),
+            h('button', {
+              type: 'button',
+              className: 'dshpl-btn dshpl-btn-small',
+              disabled: saving || probing || remoteBusy,
+              onClick: () => { void removeRelay(relay.url) },
+            }, t('removeRelay')),
+          ),
+        )
+      })
+      const directNetRows = directPeers.map((peer) => {
+        const statusKey = peer.status ?? 'not_probed'
+        const transport = peer.url === undefined ? t('pairedViaPull') : t('pairedViaDirect')
+        return h('div', { className: 'dshpl-net-row', key: `peer:${peer.name}` },
+          h('div', { className: 'dshpl-net-head' },
+            h('span', { className: 'dshpl-net-icon' }, h(WifiIcon, { size: 18 })),
+            h('div', { className: 'dshpl-net-main' },
+              h('div', { className: 'dshpl-net-title-line' },
+                h('strong', { className: 'dshpl-net-name' }, peer.name),
+                h('span', { className: `dshpl-badge dshpl-badge-${statusKey}` }, t(STATUS_KEYS[statusKey] ?? 'statusNotProbed')),
+              ),
+              h('div', { className: 'dshpl-net-sub' },
+                peer.url === undefined ? transport : `${transport} · ${peer.url}`),
+            ),
+            statusKey === 'online'
+              ? h('span', { className: 'dshpl-net-check', 'aria-label': t('statusOnline') }, h(CheckIcon, { size: 18 }))
+              : null,
+          ),
+          h('div', { className: 'dshpl-net-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dshpl-btn dshpl-btn-small',
+              disabled: saving || probing,
+              onClick: () => { void cancelPeer(peer) },
+            }, t('unpair')),
+          ),
+        )
+      })
+      const networksSection = h('section', { className: 'dshpl-group' },
         h('div', { className: 'dshpl-group-head' },
-          h('h3', { className: 'dshpl-group-title' }, t('pairedTitle')),
-          pairedSummaryText !== null ? h('span', { className: 'dshpl-caption' }, pairedSummaryText) : null,
+          h('h3', { className: 'dshpl-group-title' }, t('myNetworksTitle')),
+          h('span', { className: 'dshpl-caption' }, networkSummaryText),
         ),
-        h('div', { className: 'dshpl-card' },
-          peerStatusList.length === 0
-            ? h('div', { className: 'dshpl-empty' }, t('pairedNone'))
-            : peerStatusList.map((peer) => {
-                const statusKey = peer.status ?? 'not_probed'
-                const isRelay = draft.relays.some((relay) => relay.url === peer.url)
-                const transport = isRelay ? t('pairedViaRelay') : peer.url === undefined ? t('pairedViaPull') : t('pairedViaDirect')
-                return h('div', { className: 'dshpl-lan-node dshpl-paired-node', key: peer.name },
-                  h('div', { className: 'dshpl-lan-node-info' },
-                    h('div', { className: 'dshpl-paired-head' },
-                      h('strong', { className: 'dshpl-paired-name' }, peer.name),
-                      h('span', { className: `dshpl-badge dshpl-badge-${statusKey}` }, t(STATUS_KEYS[statusKey] ?? 'statusNotProbed')),
-                      h('span', { className: 'dshpl-transport' }, transport),
-                    ),
-                    peer.url !== undefined ? h('code', { className: 'dshpl-url' }, peer.url) : null,
-                  ),
-                  h('button', {
-                    type: 'button',
-                    className: 'dshpl-btn dshpl-btn-small',
-                    disabled: saving || probing,
-                    onClick: () => { void cancelPeer(peer) },
-                  }, t('unpair')),
-                )
-              })
+        h('div', { className: 'dshpl-card dshpl-net-list' },
+          relayNetRows.length === 0 && directNetRows.length === 0
+            ? h('div', { className: 'dshpl-empty' }, t('networksNone'))
+            : h(React.Fragment, null, relayNetRows, directNetRows),
         ),
       )
 
@@ -1850,47 +1960,10 @@ window.__ModuleLoader__.load({
         ),
       )
 
-      const relayEntryNodes = draft.relays.map((relay) => {
-        const relayPeers = (status.peers ?? []).filter((peer) => peer.url === relay.url)
-        const peerSummary = relayPeers
-          .map((peer) => `${peer.name} · ${t(STATUS_KEYS[peer.status] ?? 'statusNotProbed')}`)
-          .join(', ')
-        const blocked = relay.blocked ?? []
-        return h('div', { className: 'dshpl-relay-entry', key: relay.url },
-          h('div', { className: 'dshpl-relay-entry-head' },
-            h('code', { className: 'dshpl-url dshpl-relay-url' }, relay.url),
-            h('div', { className: 'dshpl-lan-actions' },
-              h('button', {
-                type: 'button',
-                className: 'dshpl-btn dshpl-btn-small',
-                disabled: saving || probing || remoteBusy,
-                onClick: () => { startEditRelay(relay) },
-              }, t('editRelay')),
-              h('button', {
-                type: 'button',
-                className: 'dshpl-btn dshpl-btn-small',
-                disabled: saving || probing || remoteBusy,
-                onClick: () => { void removeRelay(relay.url) },
-              }, t('removeRelay')),
-            ),
-          ),
-          h('div', { className: 'dshpl-hint' },
-            relayPeers.length === 0 ? t('relayWaiting') : `${t('relayConnectedDsh')}${peerSummary}`),
-          blocked.length > 0
-            ? h('div', { className: 'dshpl-hint' }, `${t('relayBlockedPeers')}${blocked.join('、')}${t('relayBlockedHint')}`)
-            : null,
-        )
-      })
       const wanSection = h('section', { className: 'dshpl-group' },
         h('h3', { className: 'dshpl-group-title' }, t('wanTitle')),
         h('div', { className: 'dshpl-card' },
           h('p', { className: 'dshpl-section-intro' }, t('wanDescription')),
-          draft.relays.length > 0
-            ? h('div', { className: 'dshpl-lan-block' },
-                h('div', { className: 'dshpl-lan-block-title' }, t('relayConfiguredTitle')),
-                relayEntryNodes,
-              )
-            : null,
           h('div', { className: 'dshpl-lan-block' },
             h('div', { className: 'dshpl-lan-block-title' },
               editingRelayUrl === null ? t('wanConnectTitle') : t('wanEditTitle')),
@@ -1985,7 +2058,7 @@ window.__ModuleLoader__.load({
           ),
           noticeNode,
           lanSection,
-          pairedSection,
+          networksSection,
           wanSection,
           advancedDetails,
         ),
@@ -2147,6 +2220,34 @@ window.__ModuleLoader__.load({
 .dshpl-relay-entry { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; background: var(--dsw-alias-bg-base); }
 .dshpl-relay-entry-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .dshpl-relay-url { font-size: 12px; overflow-wrap: anywhere; }
+.dshpl-wifi-head { display: flex; align-items: center; gap: 12px; }
+.dshpl-wifi-icon { display: flex; align-items: center; justify-content: center; flex: none; width: 42px; height: 42px; border-radius: 12px; color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); }
+.dshpl-wifi-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.dshpl-wifi-title { font-size: 15px; line-height: 1.4; font-weight: 600; }
+.dshpl-switch { position: relative; display: inline-flex; flex: none; width: 42px; height: 24px; }
+.dshpl-switch input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.dshpl-switch-track { position: absolute; inset: 0; border-radius: 999px; background: var(--dsw-alias-border-l2); transition: background 0.15s ease; }
+.dshpl-switch-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s ease; }
+.dshpl-switch input:checked + .dshpl-switch-track { background: var(--dsw-alias-state-success-primary); }
+.dshpl-switch input:checked + .dshpl-switch-track::after { transform: translateX(18px); }
+.dshpl-switch input:focus-visible + .dshpl-switch-track { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.dshpl-switch input:disabled { cursor: not-allowed; }
+.dshpl-switch input:disabled + .dshpl-switch-track { opacity: 0.55; }
+.dshpl-net-list { gap: 0; }
+.dshpl-net-row { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }
+.dshpl-net-row:first-child { padding-top: 2px; }
+.dshpl-net-row:last-child { padding-bottom: 2px; border-bottom: none; }
+.dshpl-net-head { display: flex; align-items: center; gap: 10px; }
+.dshpl-net-icon { display: flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; border-radius: 10px; color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); }
+.dshpl-net-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dshpl-net-title-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dshpl-net-name { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.dshpl-net-sub { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.dshpl-net-check { display: inline-flex; flex: none; color: var(--dsw-alias-state-success-primary); }
+.dshpl-net-devices { display: flex; flex-direction: column; gap: 6px; margin-left: 44px; padding: 8px 10px; border-left: 2px solid var(--dsw-alias-border-l2); border-radius: 0 8px 8px 0; background: var(--dsw-alias-bg-base); }
+.dshpl-net-device { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dshpl-net-device-name { flex: 1; min-width: 80px; font-size: 12px; }
+.dshpl-net-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: 44px; }
 .dshpl-lan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .dshpl-peer-list { display: flex; flex-direction: column; gap: 10px; }
 .dshpl-peer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
