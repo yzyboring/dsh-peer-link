@@ -1,92 +1,14 @@
 # DSH Peer Link — 两台 DSH 的双向节点互联
 
+中文 | [English](README.en.md)
+
 Repository: <https://github.com/yzyboring/dsh-peer-link> · License: MIT · GitHub topic: `dsh-plugin`
 
-## English quick start
-
-**DSH Peer Link** (`dsh-peer-link`) is a zero-dependency Host plugin for DeepSeek Harness. It connects two DSH nodes with a shared-token message bridge, using direct HTTP(S) on a LAN or an in-memory pull queue when only one node is reachable through a public IP or port mapping. It adds three Agent tools: `peer_status`, `peer_inbox`, and `peer_send`. Incoming text lands in an ordinary DSH Session titled `DSH Peer Inbox · <node name>` and wakes its Agent. An accepted `peer_send` receipt is not a reply.
-
-Add this directory as a DSH bundle (Plugins → Add plugin or `plugin_manager` `install_bundle`), then override the `dsh-peer-link` row's `config` in your profile's `cordis.patch.yml`. Generate a shared token and **replace** the quoted placeholder used below — it intentionally contains spaces and is rejected by config validation until replaced:
-
-```powershell
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
-
-### LAN: both nodes can reach each other
-
-Node `office` (example address `192.168.1.10`):
-
-```yaml
-- id: dsh-peer-link
-  name: dsh-peer-link
-  config:
-    name: office
-    listen: { host: 0.0.0.0, port: 43871 }
-    peers:
-      - name: lab
-        url: http://192.168.1.20:43871
-        token: "REPLACE WITH RANDOM TOKEN"
-```
-
-Node `lab` (example address `192.168.1.20`):
-
-```yaml
-- id: dsh-peer-link
-  name: dsh-peer-link
-  config:
-    name: lab
-    listen: { host: 0.0.0.0, port: 43871 }
-    peers:
-      - name: office
-        url: http://192.168.1.10:43871
-        token: "REPLACE WITH RANDOM TOKEN"
-```
-
-Both nodes must list each other with the same token, and each peer's `name` must equal the other node's `name`. Node and peer names may contain only letters, numbers, `.`, `_`, and `-` (up to 48 UTF-8 bytes; no spaces or invisible characters). Allow TCP `43871` through the host firewall (and only on the networks you trust).
-
-### Only one node is publicly reachable
-
-Public node `office` (HTTPS listener; **omit `url`** on the row for `lab` so messages to it enter the pull queue):
-
-```yaml
-- id: dsh-peer-link
-  name: dsh-peer-link
-  config:
-    name: office
-    listen:
-      host: 0.0.0.0
-      port: 43871
-      tls:
-        certFile: C:\dsh-tls\fullchain.pem
-        keyFile: C:\dsh-tls\privkey.pem
-    peers:
-      - name: lab
-        token: "REPLACE WITH RANDOM TOKEN"
-```
-
-Private node `lab` (no listener; it reaches out to `office` and polls its pending queue):
-
-```yaml
-- id: dsh-peer-link
-  name: dsh-peer-link
-  config:
-    name: lab
-    listen: null
-    pollIntervalMs: 1000
-    peers:
-      - name: office
-        url: https://203.0.113.10:43871
-        token: "REPLACE WITH RANDOM TOKEN"
-        caFile: C:\dsh-tls\ca.pem   # only for a private/self-signed CA
-```
-
-`office` can send to `lab` because `lab` polls `/dsh-peer-link/v1/pending`; `lab` can send to `office` directly over its URL. If a reverse proxy or tunnel terminates TLS instead of `listen.tls`, bind the DSH listener to `127.0.0.1` (not `0.0.0.0`) and block direct public access to its port, or the plaintext listener bypasses HTTPS. Use HTTPS/tunnels for any public path. This plugin does not traverse NAT or provide a standalone relay; if neither side is reachable, expose one side through Tailscale, FRP, Cloudflare Tunnel, or a public reverse proxy first.
-
-Verify both directions with `peer_status` (LAN peers report `online`; a public node's pull-only peer reports `pull_only`) and one `peer_send` in each direction. Delivery is asynchronous; `queued: true` only means the message is in this node's in-memory outbox, that receipt will not change, and `queued_messages` drops after the peer polls and acknowledges. The queue is lost on restart. Use `listen.tls` on public networks and keep tokens and configs private. Remote messages wake an Agent (using model tokens and the inbox Session's default permissions/tools), so pair only trusted nodes. The Chinese sections below cover every field, tool, security limit, and troubleshooting step in detail.
+**DSH Peer Link**（包名 `dsh-peer-link`）是一个零第三方依赖的 DeepSeek Harness（DSH）Host 插件，用于在两台 DSH 之间建立带共享令牌的双向消息通道。它通过三个 Agent 工具工作，并把收到的消息投递到专用收件箱会话。
 
 ## 它能做什么
 
-- 两台 DSH 各配置节点名 `name` 和共享令牌 `token`；再按拓扑配置 `listen` 与对端 `url`。
+- 两台 DSH 各配置节点名 `name` 和共享令牌 `token`，再按拓扑配置 `listen` 与对端 `url`。
 - **局域网直连**：两边都能访问对方监听地址时，直接双向 POST，延迟低。
 - **只有一端公网可达**：公网端监听并保存待投递消息，内网端设置 `pollIntervalMs` 主动轮询公网端。内网端不需要公网 IP，也不需要开放任何入站端口；两个方向都能通信。
 - Agent 通过三个工具工作：

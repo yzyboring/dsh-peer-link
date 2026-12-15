@@ -66,6 +66,7 @@ npm test        # 配置、收件箱、传输、队列、TLS、工具测试
 
 - 主分支使用 `main`；仓库：<https://github.com/yzyboring/dsh-peer-link>，公开仓库，MIT 许可证。
 - 发布前检查 `package.json` 的 `version`、`description`、`repository`、`homepage`、`bugs`、`keywords`、`engines.dsh`、`files`、`license`，以及 README、locale 与 LICENSE 是否一致。
+- README 使用中英双版本：`README.md` 是默认中文版，`README.en.md` 是完整英文镜像；两份顶部互相链接，修改任一份时同步更新另一份。
 - GitHub topic：至少包含 `dsh-plugin`；可加 `dsh`、`deepseek-harness`、`peer-to-peer` 便于社区发现。
 - 社区收录：`awesome-dsh-plugin` 的收录 PR（需遵循上游贡献规则）；DSH Plugin Hub 等聚合器按 `dsh-plugin` topic 自动发现。
 - 发布前需要两端同步升级插件；修改拉取 ack 协议或工具 schema 时须在 README 说明兼容性/迁移注意事项。
