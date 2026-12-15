@@ -12,6 +12,8 @@ window.__ModuleLoader__.load({
       nav: 'DSH Peer Link',
       title: 'DSH Peer Link',
       subtitle: '两台 DSH 之间的共享令牌消息通道。在界面里填写并保存，不需要修改配置文件。',
+      helpTitle: '连接说明',
+      helpText: '默认自动搜索局域网内的 DSH；要连接外网，请展开下方“中继设置”添加中继。',
       guideTitle: '填写指引',
       guideLan: '局域网：推荐直接使用上方“局域网自动发现”；也可以两边都点“本机监听”，再互填对方 URL。',
       guidePublic: '只有一端公网可达 → 公网端点“本机监听”、对方 URL 留空；内网端点“主动轮询”，填写公网 URL 和轮询间隔 1000。',
@@ -146,14 +148,15 @@ window.__ModuleLoader__.load({
       pairedViaRelay: '公网中继',
       pairedViaDirect: '直连',
       pairedViaPull: '仅拉取',
-      myNetworksTitle: '我的网络',
+      myNetworksTitle: '我的保存',
+      nearbyTag: '局域网',
       myNetworksSummary: '中继 {relays} 个 · DSH {total} 个 · 在线 {online} 个',
       networksNone: '还没有已连接的网络或 DSH。',
       relayDshCount: '已配对 {count} 个 DSH',
-      relayManagementTitle: '中继管理',
+      relayManagementTitle: '中继设置',
       savedRelaysTitle: '已保存的中继',
       relayManagementEmpty: '还没有中继。',
-      lanNoUnpaired: '没有发现未配对的新 DSH；已配对的节点见下方“我的网络”。',
+      lanNoUnpaired: '没有发现未配对的新 DSH；已配对的节点见下方“我的保存”。',
       lanNeedListener: '本机还没有向局域网开放监听。',
       lanNeedListenerHint: '点击后会使用 0.0.0.0 的 HTTP 监听（默认端口 43871）并开始扫描；仅建议在可信局域网使用。',
       lanEnable: '开启并扫描局域网',
@@ -236,6 +239,8 @@ window.__ModuleLoader__.load({
       nav: 'DSH Peer Link',
       title: 'DSH Peer Link',
       subtitle: 'A shared-token messaging bridge between two DSH nodes. Configure it here without editing a config file.',
+      helpTitle: 'Connection help',
+      helpText: 'Searches the LAN for DSH nodes by default. To connect over the internet, expand Relay settings below and add a relay.',
       guideTitle: 'How to fill this in',
       guideLan: 'LAN: use “LAN auto-discovery” above. You can also manually choose “Listen here” on both sides and enter each other’s URL.',
       guidePublic: 'Only one public endpoint → public node: “Listen here”, leave the peer URL blank; private node: “Poll a public node”, enter the public URL and poll interval 1000.',
@@ -370,14 +375,15 @@ window.__ModuleLoader__.load({
       pairedViaRelay: 'Public relay',
       pairedViaDirect: 'Direct',
       pairedViaPull: 'Pull only',
-      myNetworksTitle: 'My networks',
+      myNetworksTitle: 'My saved',
+      nearbyTag: 'LAN',
       myNetworksSummary: '{relays} relays · {total} DSH · {online} online',
       networksNone: 'No connected networks or DSH nodes yet.',
       relayDshCount: '{count} paired DSH',
-      relayManagementTitle: 'Manage relays',
+      relayManagementTitle: 'Relay settings',
       savedRelaysTitle: 'Saved relays',
       relayManagementEmpty: 'No relays yet.',
-      lanNoUnpaired: 'No new unpaired DSH nodes found; paired nodes are listed in “My networks” below.',
+      lanNoUnpaired: 'No new unpaired DSH nodes found; paired nodes are listed in “My saved” below.',
       lanNeedListener: 'This node is not listening on the LAN yet.',
       lanNeedListenerHint: 'This enables an HTTP listener on 0.0.0.0 (default port 43871) and starts scanning. Use it only on a trusted LAN.',
       lanEnable: 'Enable and scan LAN',
@@ -794,6 +800,7 @@ window.__ModuleLoader__.load({
       const [inboxBusy, setInboxBusy] = useState(false)
       const [dirty, setDirty] = useState(false)
       const [notice, setNotice] = useState(null)
+      const [helpOpen, setHelpOpen] = useState(false)
       const [copiedPeer, setCopiedPeer] = useState(null)
       const [lan, setLan] = useState(null)
       const [lanBusy, setLanBusy] = useState(null)
@@ -1393,7 +1400,6 @@ window.__ModuleLoader__.load({
         h('span', { className: 'dshpl-wifi-icon' }, h(WifiIcon, { size: 22 })),
         h('div', { className: 'dshpl-wifi-info' },
           h('strong', { className: 'dshpl-wifi-title' }, t('connectionsTitle')),
-          h('div', { className: 'dshpl-hint' }, connectionsEnabled ? t('connectionsOnHint') : t('connectionsOffHint')),
         ),
         h('label', { className: 'dshpl-switch' },
           h('input', {
@@ -1438,9 +1444,6 @@ window.__ModuleLoader__.load({
         if (lan?.error !== null && lan?.error !== undefined) {
           nearbyContent.push(h('div', { className: 'dshpl-warning', key: 'lan-backend-error' }, lan.error))
         }
-        if (lanNearbyNodes.length === 0 && lanIncoming.length === 0 && lanOutgoing.length === 0) {
-          nearbyContent.push(h('div', { className: 'dshpl-empty', key: 'lan-empty' }, t('lanNoDevices')))
-        }
         if (lanIncoming.length > 0) {
           nearbyContent.push(h('div', { className: 'dshpl-lan-block', key: 'lan-incoming' },
             h('div', { className: 'dshpl-lan-block-title' }, t('lanIncomingTitle')),
@@ -1467,30 +1470,30 @@ window.__ModuleLoader__.load({
             )),
           ))
         }
-        if (lanNearbyNodes.length > 0) {
-          nearbyContent.push(h('div', { className: 'dshpl-lan-block', key: 'lan-nodes' },
-            lanNearbyNodes.map((node) => {
-              const pairingThisNode = lanOutgoing.some((pending) => pending.peerName === node.name)
-              let action
-              if (node.tls) action = h('span', { className: 'dshpl-muted' }, t('lanTlsNode'))
-              else if (pairingThisNode) action = h('span', { className: 'dshpl-muted' }, t('lanWaitingTitle'))
-              else {
-                action = h('button', {
-                  type: 'button',
-                  className: 'dshpl-btn dshpl-btn-primary dshpl-btn-small',
-                  disabled: lanBusy !== null || lanOutgoing.length > 0,
-                  onClick: () => { void runLanAction('pair', { instanceId: node.instanceId }) },
-                }, t('lanConnect'))
-              }
-              return h('div', { className: 'dshpl-lan-node', key: node.instanceId },
-                h('span', { className: 'dshpl-net-icon' }, h(WifiIcon, { size: 18 })),
-                h('div', { className: 'dshpl-lan-node-info' },
-                  h('strong', null, node.name),
-                  h('code', { className: 'dshpl-url' }, node.url),
+        for (const node of lanNearbyNodes) {
+          const pairingThisNode = lanOutgoing.some((pending) => pending.peerName === node.name)
+          let action
+          if (node.tls) action = h('span', { className: 'dshpl-muted' }, t('lanTlsNode'))
+          else if (pairingThisNode) action = h('span', { className: 'dshpl-muted' }, t('lanWaitingTitle'))
+          else {
+            action = h('button', {
+              type: 'button',
+              className: 'dshpl-btn dshpl-btn-primary dshpl-btn-small',
+              disabled: lanBusy !== null || lanOutgoing.length > 0,
+              onClick: () => { void runLanAction('pair', { instanceId: node.instanceId }) },
+            }, t('lanConnect'))
+          }
+          nearbyContent.push(h('div', { className: 'dshpl-net-row', key: `nearby:${node.instanceId}` },
+            h('div', { className: 'dshpl-net-head' },
+              h('span', { className: 'dshpl-net-icon' }, h(WifiIcon, { size: 18 })),
+              h('div', { className: 'dshpl-net-main' },
+                h('div', { className: 'dshpl-net-title-line' },
+                  h('strong', { className: 'dshpl-net-name' }, node.name),
                 ),
-                action,
-              )
-            }),
+                h('div', { className: 'dshpl-net-sub' }, `${t('nearbyTag')} · ${node.url}`),
+              ),
+              action,
+            ),
           ))
         }
         if (lanOutgoing.length > 0) {
@@ -1520,29 +1523,6 @@ window.__ModuleLoader__.load({
           nearbyContent.push(h('div', { className: 'dshpl-warning', key: 'lan-last-rejected' }, t('lanRejected')))
         }
       }
-      const nearbySection = connectionsEnabled
-        ? h('section', { className: 'dshpl-group' },
-            h('div', { className: 'dshpl-group-head' },
-              h('h3', { className: 'dshpl-group-title' }, t('nearbyTitle')),
-              lan?.discovering === true ? h('span', { className: 'dshpl-caption' }, t('lanScanning')) : null,
-              lanReady
-                ? h('button', {
-                    type: 'button',
-                    className: 'dshpl-btn dshpl-btn-small dshpl-group-action',
-                    disabled: lanBusy !== null,
-                    onClick: () => { void runLanAction('scan') },
-                  }, lanBusy === 'scan' ? t('lanScanning') : t('lanScan'))
-                : null,
-            ),
-            h('div', { className: 'dshpl-card' }, nearbyContent),
-          )
-        : null
-
-      const onlinePeerCount = connectionsEnabled ? peerStatusList.filter((peer) => peer.status === 'online').length : 0
-      const networkSummaryText = t('myNetworksSummary')
-        .replace('{relays}', String(draft.relays.length))
-        .replace('{total}', String(peerStatusList.length))
-        .replace('{online}', String(onlinePeerCount))
       const directPeers = peerStatusList.filter((peer) => !draft.relays.some((relay) => relay.url === peer.url))
       const relayNetRows = draft.relays.map((relay) => {
         const relayPeers = peerStatusList.filter((peer) => peer.url === relay.url)
@@ -1578,6 +1558,7 @@ window.__ModuleLoader__.load({
                 relayPeers.map((peer) => {
                   const statusKey = connectionsEnabled ? (peer.status ?? 'not_probed') : 'not_probed'
                   return h('div', { className: 'dshpl-net-device', key: peer.name },
+                    h('span', { className: 'dshpl-tree-branch', 'aria-hidden': true }, '↳'),
                     h('strong', { className: 'dshpl-net-device-name' }, peer.name),
                     h('span', { className: `dshpl-badge dshpl-badge-${statusKey}` },
                       connectionsEnabled ? t(STATUS_KEYS[statusKey] ?? 'statusNotProbed') : t('connectionsOffBadge')),
@@ -1628,12 +1609,27 @@ window.__ModuleLoader__.load({
       const networksSection = h('section', { className: 'dshpl-group' },
         h('div', { className: 'dshpl-group-head' },
           h('h3', { className: 'dshpl-group-title' }, t('myNetworksTitle')),
-          h('span', { className: 'dshpl-caption' }, networkSummaryText),
+          connectionsEnabled && lan?.discovering === true
+            ? h('span', { className: 'dshpl-caption' }, t('lanScanning'))
+            : null,
+          connectionsEnabled && lanReady
+            ? h('button', {
+                type: 'button',
+                className: 'dshpl-btn dshpl-btn-small dshpl-group-action',
+                disabled: lanBusy !== null,
+                onClick: () => { void runLanAction('scan') },
+              }, lanBusy === 'scan' ? t('lanScanning') : t('lanScan'))
+            : null,
         ),
         h('div', { className: 'dshpl-card dshpl-net-list' },
           relayNetRows.length === 0 && directNetRows.length === 0
-            ? h('div', { className: 'dshpl-empty' }, t('networksNone'))
-            : h(React.Fragment, null, relayNetRows, directNetRows),
+            && (!connectionsEnabled || nearbyContent.length === 0)
+            ? h('div', { className: 'dshpl-empty' }, t(connectionsEnabled ? 'lanNoDevices' : 'networksNone'))
+            : h(React.Fragment, null,
+                relayNetRows,
+                directNetRows,
+                connectionsEnabled ? nearbyContent : null,
+              ),
         ),
       )
 
@@ -2102,13 +2098,23 @@ window.__ModuleLoader__.load({
       return h(React.Fragment, null, style,
         h('div', { className: 'dshpl-page', 'data-dsh-peer-link-settings': '' },
           h('div', { className: 'dshpl-header' },
-            h('h2', { className: 'dshpl-title' }, t('title')),
+            h('div', { className: 'dshpl-title-row' },
+              h('h2', { className: 'dshpl-title' }, t('title')),
+              h('button', {
+                type: 'button',
+                className: 'dshpl-help-button',
+                'aria-label': t('helpTitle'),
+                'aria-expanded': helpOpen,
+                title: t('helpTitle'),
+                onClick: () => setHelpOpen((value) => !value),
+              }, '?'),
+            ),
+            helpOpen ? h('div', { className: 'dshpl-help-text' }, t('helpText')) : null,
           ),
           noticeNode,
           topSection,
           networksSection,
           wanSection,
-          nearbySection,
           advancedDetails,
         ),
       )
@@ -2130,7 +2136,11 @@ window.__ModuleLoader__.load({
 }
 .dshpl-page *, .dshpl-page *::before, .dshpl-page *::after { box-sizing: border-box; }
 .dshpl-header { display: flex; flex-direction: column; gap: 4px; }
+.dshpl-title-row { display: flex; align-items: center; gap: 8px; }
 .dshpl-title { margin: 0; font-size: 18px; line-height: 28px; font-weight: 500; }
+.dshpl-help-button { display: inline-flex; align-items: center; justify-content: center; width: 21px; height: 21px; padding: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 50%; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
+.dshpl-help-button:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+.dshpl-help-text { padding: 8px 10px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base)); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.5; }
 .dshpl-subtitle { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; }
 .dshpl-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .dshpl-group-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -2305,6 +2315,7 @@ window.__ModuleLoader__.load({
 .dshpl-net-check { display: inline-flex; flex: none; color: var(--dsw-alias-state-success-primary); }
 .dshpl-net-devices { display: flex; flex-direction: column; gap: 6px; margin-left: 44px; padding: 8px 10px; border-left: 2px solid var(--dsw-alias-border-l2); border-radius: 0 8px 8px 0; background: var(--dsw-alias-bg-base); }
 .dshpl-net-device { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dshpl-tree-branch { flex: none; color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .dshpl-net-device-name { flex: 1; min-width: 80px; font-size: 12px; }
 .dshpl-net-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: 44px; }
 .dshpl-lan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
