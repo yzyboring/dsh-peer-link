@@ -151,8 +151,14 @@ window.__ModuleLoader__.load({
       myNetworksTitle: '我的保存',
       nearbyTag: '局域网',
       myNetworksSummary: '中继 {relays} 个 · DSH {total} 个 · 在线 {online} 个',
-      networksNone: '还没有已配对的中继或 DSH。',
+      networksNone: '暂无已配对的可用 DSH。',
       relayDshCount: '已配对 {count} 个 DSH',
+      relayAvailableCount: '当前可用 {count} 个 DSH',
+      savedOfflineNote: '另有 {count} 个已配对 DSH 当前离线。',
+      relayOfflineNote: '已配对 {count} 个 DSH，当前离线',
+      viaRelayTag: '通过中继',
+      relayTag: '中继',
+      connectionsOffEmpty: '所有连接已关闭。',
       relayManagementTitle: '中继设置',
       savedRelaysTitle: '已保存的中继',
       relayManagementEmpty: '还没有中继。',
@@ -378,8 +384,14 @@ window.__ModuleLoader__.load({
       myNetworksTitle: 'My saved',
       nearbyTag: 'LAN',
       myNetworksSummary: '{relays} relays · {total} DSH · {online} online',
-      networksNone: 'No paired relays or DSH yet.',
+      networksNone: 'No paired DSH available right now.',
       relayDshCount: '{count} paired DSH',
+      relayAvailableCount: '{count} DSH available',
+      savedOfflineNote: '{count} paired DSH currently offline.',
+      relayOfflineNote: '{count} paired DSH offline',
+      viaRelayTag: 'Via relay',
+      relayTag: 'Relay',
+      connectionsOffEmpty: 'All connections are off.',
       relayManagementTitle: 'Relay settings',
       savedRelaysTitle: 'Saved relays',
       relayManagementEmpty: 'No relays yet.',
@@ -1523,76 +1535,25 @@ window.__ModuleLoader__.load({
           nearbyContent.push(h('div', { className: 'dshpl-warning', key: 'lan-last-rejected' }, t('lanRejected')))
         }
       }
+      const isAvailablePeer = (peer) => connectionsEnabled && (
+        peer.status === 'online' || peer.status === 'pull_only' || (peer.status === 'not_probed' && probing)
+      )
       const directPeers = peerStatusList.filter((peer) => !draft.relays.some((relay) => relay.url === peer.url))
-      const relayNetRows = draft.relays.map((relay) => {
-        const relayPeers = peerStatusList.filter((peer) => peer.url === relay.url)
-        const onlineCount = relayPeers.filter((peer) => peer.status === 'online').length
-        const blocked = relay.blocked ?? []
-        return h('div', { className: 'dshpl-net-row', key: `relay:${relay.url}` },
-          h('div', { className: 'dshpl-net-head' },
-            h('span', { className: 'dshpl-net-icon' }, h(WifiIcon, { size: 18 })),
-            h('div', { className: 'dshpl-net-main' },
-              h('div', { className: 'dshpl-net-title-line' },
-                h('strong', { className: 'dshpl-net-name' }, relay.url),
-                !connectionsEnabled
-                  ? h('span', { className: 'dshpl-badge dshpl-badge-not_probed' }, t('connectionsOffBadge'))
-                  : onlineCount > 0
-                    ? h('span', { className: 'dshpl-badge dshpl-badge-online' }, t('statusOnline'))
-                    : relayPeers.length > 0
-                      ? h('span', { className: 'dshpl-badge dshpl-badge-offline' }, t('statusOffline'))
-                      : null,
-              ),
-              h('div', { className: 'dshpl-net-sub' },
-                !connectionsEnabled
-                  ? t('connectionsOffBadge')
-                  : relayPeers.length === 0
-                  ? t('relayWaiting')
-                  : t('relayDshCount').replace('{count}', String(relayPeers.length))),
-            ),
-            connectionsEnabled && onlineCount > 0
-              ? h('span', { className: 'dshpl-net-check', 'aria-label': t('statusOnline') }, h(CheckIcon, { size: 18 }))
-              : null,
-          ),
-          relayPeers.length > 0
-            ? h('div', { className: 'dshpl-net-devices' },
-                relayPeers.map((peer) => {
-                  const statusKey = connectionsEnabled ? (peer.status ?? 'not_probed') : 'not_probed'
-                  return h('div', { className: 'dshpl-net-device', key: peer.name },
-                    h('span', { className: 'dshpl-tree-branch', 'aria-hidden': true }, '↳'),
-                    h('strong', { className: 'dshpl-net-device-name' }, peer.name),
-                    h('span', { className: `dshpl-badge dshpl-badge-${statusKey}` },
-                      connectionsEnabled ? t(STATUS_KEYS[statusKey] ?? 'statusNotProbed') : t('connectionsOffBadge')),
-                    h('button', {
-                      type: 'button',
-                      className: 'dshpl-btn dshpl-btn-small',
-                      disabled: saving || probing,
-                      onClick: () => { void cancelPeer(peer) },
-                    }, t('unpair')),
-                  )
-                }),
-              )
-            : null,
-          blocked.length > 0
-            ? h('div', { className: 'dshpl-hint' }, `${t('relayBlockedPeers')}${blocked.join('、')}${t('relayBlockedHint')}`)
-            : null,
-        )
-      })
-      const directNetRows = directPeers.map((peer) => {
-        const statusKey = connectionsEnabled ? (peer.status ?? 'not_probed') : 'not_probed'
+      const directNetRows = directPeers.filter(isAvailablePeer).map((peer) => {
+        const statusKey = peer.status ?? 'not_probed'
         const transport = peer.url === undefined ? t('pairedViaPull') : t('pairedViaDirect')
-        const statusLabel = connectionsEnabled ? t(STATUS_KEYS[statusKey] ?? 'statusNotProbed') : t('connectionsOffBadge')
         return h('div', { className: 'dshpl-net-row', key: `peer:${peer.name}` },
           h('div', { className: 'dshpl-net-head' },
             h('span', { className: 'dshpl-net-icon' }, h(WifiIcon, { size: 18 })),
             h('div', { className: 'dshpl-net-main' },
               h('div', { className: 'dshpl-net-title-line' },
                 h('strong', { className: 'dshpl-net-name' }, peer.name),
-                h('span', { className: `dshpl-badge dshpl-badge-${statusKey}` }, statusLabel),
+                h('span', { className: `dshpl-badge dshpl-badge-${statusKey}` }, t(STATUS_KEYS[statusKey] ?? 'statusNotProbed')),
               ),
               h('div', { className: 'dshpl-net-sub' },
                 peer.url === undefined ? transport : `${transport} · ${peer.url}`),
             ),
-            connectionsEnabled && statusKey === 'online'
+            statusKey === 'online'
               ? h('span', { className: 'dshpl-net-check', 'aria-label': t('statusOnline') }, h(CheckIcon, { size: 18 }))
               : null,
           ),
@@ -1606,14 +1567,87 @@ window.__ModuleLoader__.load({
           ),
         )
       })
+      const relayNetRows = draft.relays.map((relay) => {
+        const relayPeers = peerStatusList.filter((peer) => peer.url === relay.url)
+        const shownPeers = relayPeers.filter(isAvailablePeer)
+        if (shownPeers.length === 0) return null
+        const blocked = relay.blocked ?? []
+        const hasOnline = shownPeers.some((peer) => peer.status === 'online')
+        return h('div', { className: 'dshpl-net-row', key: `relay:${relay.url}` },
+          h('div', { className: 'dshpl-net-head' },
+            h('span', { className: 'dshpl-net-icon' }, h(WifiIcon, { size: 18 })),
+            h('div', { className: 'dshpl-net-main' },
+              h('div', { className: 'dshpl-net-title-line' },
+                h('strong', { className: 'dshpl-net-name' }, relay.url),
+                h('span', { className: 'dshpl-transport' }, t('viaRelayTag')),
+                h('span', { className: `dshpl-badge dshpl-badge-${hasOnline ? 'online' : 'not_probed'}` },
+                  t(hasOnline ? 'statusOnline' : 'statusNotProbed')),
+              ),
+              h('div', { className: 'dshpl-net-sub' },
+                t('relayAvailableCount').replace('{count}', String(shownPeers.length))),
+            ),
+            hasOnline
+              ? h('span', { className: 'dshpl-net-check', 'aria-label': t('statusOnline') }, h(CheckIcon, { size: 18 }))
+              : null,
+          ),
+          h('div', { className: 'dshpl-net-devices' },
+            shownPeers.map((peer) => {
+              const statusKey = peer.status ?? 'not_probed'
+              return h('div', { className: 'dshpl-net-device', key: peer.name },
+                h('span', { className: 'dshpl-tree-branch', 'aria-hidden': true }, '↳'),
+                h('strong', { className: 'dshpl-net-device-name' }, peer.name),
+                h('span', { className: `dshpl-badge dshpl-badge-${statusKey}` }, t(STATUS_KEYS[statusKey] ?? 'statusNotProbed')),
+                h('button', {
+                  type: 'button',
+                  className: 'dshpl-btn dshpl-btn-small',
+                  disabled: saving || probing,
+                  onClick: () => { void cancelPeer(peer) },
+                }, t('unpair')),
+              )
+            }),
+          ),
+          blocked.length > 0
+            ? h('div', { className: 'dshpl-hint' }, `${t('relayBlockedPeers')}${blocked.join('、')}${t('relayBlockedHint')}`)
+            : null,
+        )
+      }).filter(Boolean)
+      const availableRelayRows = draft.relays.map((relay) => {
+        const relayPeers = peerStatusList.filter((peer) => peer.url === relay.url)
+        if (relayPeers.some(isAvailablePeer)) return null
+        const offlineCount = relayPeers.filter((peer) => peer.status === 'offline').length
+        return h('div', { className: 'dshpl-net-row', key: `available-relay:${relay.url}` },
+          h('div', { className: 'dshpl-net-head' },
+            h('span', { className: 'dshpl-net-icon' }, h(WifiIcon, { size: 18 })),
+            h('div', { className: 'dshpl-net-main' },
+              h('div', { className: 'dshpl-net-title-line' },
+                h('strong', { className: 'dshpl-net-name' }, relay.url),
+                h('span', { className: 'dshpl-transport' }, t('relayTag')),
+              ),
+              h('div', { className: 'dshpl-net-sub' },
+                offlineCount > 0
+                  ? t('relayOfflineNote').replace('{count}', String(offlineCount))
+                  : t('relayWaiting')),
+            ),
+          ),
+        )
+      }).filter(Boolean)
+      const offlinePeerCount = connectionsEnabled
+        ? peerStatusList.filter((peer) => peer.status === 'offline').length
+        : 0
+      const hasSavedAvailable = relayNetRows.length > 0 || directNetRows.length > 0
       const networksSection = h('section', { className: 'dshpl-group' },
         h('div', { className: 'dshpl-group-head' },
           h('h3', { className: 'dshpl-group-title' }, t('myNetworksTitle')),
         ),
         h('div', { className: 'dshpl-card dshpl-net-list' },
-          relayNetRows.length === 0 && directNetRows.length === 0
-            ? h('div', { className: 'dshpl-empty' }, t('networksNone'))
-            : h(React.Fragment, null, relayNetRows, directNetRows),
+          hasSavedAvailable
+            ? h(React.Fragment, null, relayNetRows, directNetRows)
+            : h('div', { className: 'dshpl-empty' },
+                connectionsEnabled ? t('networksNone') : t('connectionsOffEmpty')),
+          offlinePeerCount > 0
+            ? h('div', { className: 'dshpl-hint dshpl-saved-offline-note' },
+                t('savedOfflineNote').replace('{count}', String(offlinePeerCount)))
+            : null,
         ),
       )
 
@@ -1632,8 +1666,8 @@ window.__ModuleLoader__.load({
                 : null,
             ),
             h('div', { className: 'dshpl-card dshpl-net-list' },
-              nearbyContent.length > 0
-                ? nearbyContent
+              availableRelayRows.length > 0 || nearbyContent.length > 0
+                ? h(React.Fragment, null, availableRelayRows, nearbyContent)
                 : h('div', { className: 'dshpl-empty' }, t('lanNoDevices')),
             ),
           )
@@ -2296,6 +2330,7 @@ window.__ModuleLoader__.load({
 .dshpl-saved-ok { color: var(--dsw-alias-state-success-primary); }
 .dshpl-saved-unsaved { color: var(--dsw-alias-state-warn-primary); }
 .dshpl-saved-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dshpl-saved-offline-note { padding-top: 8px; }
 .dshpl-group-action { margin-left: auto; }
 .dshpl-wifi-icon { display: flex; align-items: center; justify-content: center; flex: none; width: 42px; height: 42px; border-radius: 12px; color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); }
 .dshpl-wifi-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
