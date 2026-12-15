@@ -8,7 +8,8 @@
 - 目标：让两台 DSH 通过共享令牌双向通信；局域网可直连；两端都在内网时经可自行部署的公网中继（`relay/server.py`）连接，也保留一端公网可达、另一端用 `pollIntervalMs` 拉取待投递队列的模式。
 - 兼容基线：当前按运行中的 DSH `0.3.0-rc.2` 验证，`package.json` 的 `engines.dsh` 为 `^0.3.0-rc.2`。
 - 运行要求：Node.js 22+；**零第三方运行依赖**，没有构建步骤。
-- 当前用户明确要求的默认形态：bundle 默认开启 `0.0.0.0:43871` 监听、`lanEnabled: true`、局域网发现常驻（仅当 lanEnabled 且监听可用于发现时），但不预置 `peers` 或 `remotePassword`。主页面的“关闭”只设 `lanEnabled: false`，不影响已有对端/外网连接。
+- 当前用户明确要求的默认形态：bundle 不写死 `name`，省略时由 `normalizeConfig` 生成稳定的随机默认名（如 `dsh-1a2b3c4d`），且允许主页修改；bundle 默认开启 `0.0.0.0:43871` 监听、`lanEnabled: true`、局域网发现常驻（仅当 lanEnabled 且监听可用于发现时），但不预置 `peers` 或 `remotePassword`。主页面的“关闭”只设 `lanEnabled: false`，不影响已有对端/公网中继连接。
+- 旧版本固定 `name: dsh-node` 的配置视为旧默认名：`index.js` 在加载后自动改为 `defaultNodeName()` 并热重载；其他显式名称不得自动替换。主界面不再提供“随机生成”按钮。
 
 ## 常用命令
 

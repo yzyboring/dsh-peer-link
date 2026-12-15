@@ -27,6 +27,15 @@ test('normalizes relay origins and merges relay directories without touching man
   assert.equal(mergeRelayPeers(merged, { url: 'https://relay.example.com', peers: [{ name: 'other-node', token: TOKEN }] }), null)
   const removed = mergeRelayPeers(merged, { url: 'https://relay.example.com', peers: [] })
   assert.deepEqual(removed.peers.map((peer) => peer.name), ['manual'])
+  const collision = normalizeConfig({
+    name: 'this-node',
+    peers: [{ name: 'other-node', url: 'http://192.168.1.20:43871', token: MANUAL_TOKEN }],
+  })
+  const migrated = mergeRelayPeers(collision, {
+    url: 'https://relay.example.com',
+    peers: [{ name: 'other-node', token: TOKEN }],
+  })
+  assert.deepEqual(migrated.peers, [{ name: 'other-node', url: 'https://relay.example.com', token: TOKEN }])
 })
 
 test('relayConnect registers with the relay and saves relay fields and peer tokens', async () => {

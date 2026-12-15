@@ -1,11 +1,10 @@
-# dsh-peer-link 的挂载声明。默认开启局域网监听（0.0.0.0:43871）与
-# 局域网自动发现，不包含任何对端。可在设置页关闭局域网发现/配对；
+# dsh-peer-link 的挂载声明。未填写 name 时自动生成稳定的随机名称；
+# 默认开启局域网监听（0.0.0.0:43871）与局域网自动发现，不包含任何对端。可在设置页关闭局域网发现/配对；
 # 公网或不可信网络请按 README 配置 HTTPS 后再使用。
 - insert:
     - id: dsh-peer-link
       name: dsh-peer-link
       config:
-        name: dsh-node
         listen:
           host: 0.0.0.0
           port: 43871

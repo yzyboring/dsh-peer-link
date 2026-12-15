@@ -161,6 +161,9 @@ window.__ModuleLoader__.load({
       lanErrInvalid: '配对请求无效。',
       lanErrUnavailable: '当前部署不支持局域网自动发现。',
       currentDshName: '当前 DSH 名称',
+      nameRenameHint: '首次安装会自动生成随机名称；可在这里修改。改名后中继连接会自动同步，局域网或手动配置的旧对端可能需要重新配对。',
+      saveName: '保存名称',
+      nameEmpty: '名称不能为空。',
       lanToggleOnHint: '监听默认开启，局域网中的其他 DSH 可以发现本机并发起配对。',
       lanOff: '局域网发现与配对已关闭',
       lanOffHint: '其他 DSH 扫描不到本机，也不能向本机发起配对；已配置的对端和公网中继连接不受影响。',
@@ -345,6 +348,9 @@ window.__ModuleLoader__.load({
       lanErrInvalid: 'The pairing request was invalid.',
       lanErrUnavailable: 'LAN auto-discovery is not available in this deployment.',
       currentDshName: 'Current DSH name',
+      nameRenameHint: 'A random name is generated on first install and can be edited here. Relay connections resync automatically after a rename; existing LAN or manual peers may need to pair again.',
+      saveName: 'Save name',
+      nameEmpty: 'A name is required.',
       lanToggleOnHint: 'Listening is on by default; other DSH nodes on this LAN can discover this node and request pairing.',
       lanOff: 'LAN discovery and pairing are off',
       lanOffHint: 'Other DSH nodes cannot discover this node or start pairing. Existing peers and public-relay connections are unaffected.',
@@ -694,11 +700,16 @@ window.__ModuleLoader__.load({
       const [remoteBusy, setRemoteBusy] = useState(false)
       const [remoteError, setRemoteError] = useState(null)
       const [remoteSuccess, setRemoteSuccess] = useState(false)
+      const [nameInput, setNameInput] = useState('')
       const lanOutgoingRef = useRef([])
       const dirtyRef = useRef(false)
       const statusRef = useRef(null)
       dirtyRef.current = dirty
       statusRef.current = status
+
+      useEffect(() => {
+        if (status !== null && typeof status.node === 'string') setNameInput(status.node)
+      }, [status?.node])
 
       const savedListen = status?.listen
       const lanEnabledSetting = draft === null || draft.lanEnabled !== false
@@ -1014,6 +1025,17 @@ window.__ModuleLoader__.load({
         await save(undefined, { ...draft, lanEnabled: draft.lanEnabled === false })
       }
 
+      async function saveName() {
+        if (saving || draft === null) return
+        const nextName = nameInput.trim()
+        if (nextName === '') {
+          setNotice({ kind: 'error', text: t('nameEmpty') })
+          return
+        }
+        if (nextName === status?.node) return
+        await save(undefined, { ...draft, name: nextName })
+      }
+
       async function saveRemotePassword() {
         if (saving || draft === null) return
         await save(undefined, draft)
@@ -1152,9 +1174,32 @@ window.__ModuleLoader__.load({
         && !String(listen.host ?? '').includes(':')
       const lanContent = []
       lanContent.push(h('div', { className: 'dshpl-main-row', key: 'lan-identity' },
-        h('div', { className: 'dshpl-kv' },
-          h('span', { className: 'dshpl-kv-label' }, t('currentDshName')),
-          h('strong', { className: 'dshpl-kv-value' }, status.node),
+        h('div', { className: 'dshpl-name-editor' },
+          h('label', { className: 'dshpl-kv-label', htmlFor: 'dshpl-main-name' }, t('currentDshName')),
+          h('div', { className: 'dshpl-name-line' },
+            h('input', {
+              id: 'dshpl-main-name',
+              className: 'dshpl-input dshpl-name-input',
+              type: 'text',
+              value: nameInput,
+              maxLength: 48,
+              autoComplete: 'off',
+              spellCheck: false,
+              onChange: (event) => setNameInput(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void saveName()
+                }
+              },
+            }),
+            h('button', {
+              type: 'button',
+              className: 'dshpl-btn dshpl-btn-primary',
+              disabled: saving || nameInput.trim() === '' || nameInput.trim() === status.node,
+              onClick: () => { void saveName() },
+            }, t('saveName')),
+          ),
         ),
         h('button', {
           type: 'button',
@@ -1163,6 +1208,7 @@ window.__ModuleLoader__.load({
           onClick: () => { void toggleLanEnabled() },
         }, lanEnabledSetting ? t('turnOffLan') : t('turnOnLan')),
       ))
+      lanContent.push(h('div', { className: 'dshpl-hint', key: 'name-rename-hint' }, t('nameRenameHint')))
       if (!lanEnabledSetting) {
         lanContent.push(h('div', { className: 'dshpl-warning', key: 'lan-off' }, t('lanOff')))
         lanContent.push(h('div', { className: 'dshpl-hint', key: 'lan-off-hint' }, t('lanOffHint')))
@@ -1867,6 +1913,9 @@ window.__ModuleLoader__.load({
 .dshpl-empty { color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .dshpl-empty.dshpl-card { padding: 14px 16px; }
 .dshpl-main-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dshpl-name-editor { display: flex; flex-direction: column; gap: 6px; flex: 1 1 320px; min-width: 0; }
+.dshpl-name-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.dshpl-name-input { flex: 1 1 190px; width: auto; min-width: 150px; }
 .dshpl-main-advanced { margin-top: 4px; padding-top: 10px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
 .dshpl-main-advanced > summary { cursor: pointer; font-size: 13px; font-weight: 600; line-height: 1.8; color: var(--dsw-alias-label-primary); }
 .dshpl-main-advanced > summary:hover { color: var(--dsw-alias-brand-primary); }

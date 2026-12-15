@@ -1,4 +1,4 @@
-import { Config, normalizeConfig } from './lib/config.js'
+import { Config, defaultNodeName, normalizeConfig } from './lib/config.js'
 import { PeerInbox } from './lib/inbox.js'
 import { PeerLink } from './lib/peer-link.js'
 import { createTools } from './lib/tools.js'
@@ -83,6 +83,21 @@ export function apply(ctx, rawConfig) {
   }
 
   const link = new PeerLink({ config, inbox, logger: ctx.logger, remotePairing })
+
+  // The old bundle hard-coded the node name as "dsh-node". Treat that legacy
+  // default as a placeholder and rename it automatically, without requiring
+  // the owner to click anything. Explicit non-default names are never touched.
+  if (config.name === 'dsh-node') {
+    ctx.effect(() => {
+      const timer = setTimeout(() => {
+        void commitConfig(normalizeConfig({ ...config, name: defaultNodeName() })).catch((error) => {
+          ctx.logger?.warn?.(`[dsh-peer-link] Cannot migrate the legacy default node name: ${error instanceof Error ? error.message : String(error)}`)
+        })
+      }, 750)
+      timer.unref?.()
+      return () => { clearTimeout(timer) }
+    }, 'dsh-peer-link: legacy node-name migration')
+  }
 
   // A poll-only node has listen: null but still needs start() for its pull loop.
   // Listener shutdown, polling abort, and active sockets are awaited on unload.

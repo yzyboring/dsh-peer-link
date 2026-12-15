@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Config, inboxTitleFor, normalizeConfig } from '../lib/config.js'
+import { Config, defaultNodeName, inboxTitleFor, normalizeConfig } from '../lib/config.js'
 
 const TOKEN_A = 'a'.repeat(32)
 const TOKEN_B = 'b'.repeat(32)
@@ -70,8 +70,13 @@ test('rejects malformed top-level config and unknown fields', () => {
   )
 })
 
-test('requires a node name and validates names and listen fields', () => {
-  assert.throws(() => normalizeConfig({ peers: [] }), /name must be a string/)
+test('generates a stable default node name when name is omitted and validates explicit names and listen fields', () => {
+  const first = normalizeConfig({ peers: [] })
+  const second = normalizeConfig({ peers: [] })
+  assert.match(first.name, /^dsh-[0-9a-f]{8}$/)
+  assert.equal(first.name, second.name)
+  assert.equal(first.name, defaultNodeName())
+  assert.throws(() => normalizeConfig({ name: null, peers: [] }), /name must be a string/)
   assert.throws(() => normalizeConfig({ name: '   ' }), /name must not be empty/)
   assert.throws(() => normalizeConfig({ name: 'x'.repeat(65) }), /at most 48 characters/)
   assert.throws(() => normalizeConfig({ name: 'office pc' }), /letters, numbers/)

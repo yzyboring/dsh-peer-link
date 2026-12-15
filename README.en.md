@@ -12,7 +12,7 @@ After installing and enabling the plugin, open the account menu at the bottom-le
 
 ### LAN discovery and connection
 
-- **Current DSH name**: shows this node's name (default `dsh-node`; editable in Advanced settings). Two nodes may have the same name and still pair.
+- **Current DSH name**: a randomized name such as `dsh-1a2b3c4d` is generated automatically on first install — no randomize button is needed. A legacy `dsh-node` default saved by an older version is also replaced automatically on upgrade. Edit it to any valid name in the main-page input and click **Save name**. Relay connections resync automatically after a rename; existing LAN or manual peers may need to pair again. Two nodes may still share a name and pair.
 - **Listener on by default**: the plugin listens on `0.0.0.0:43871` by default and can be discovered by other DSH nodes on the same LAN.
 - **Automatic scanning**: entering this page scans once, then rescans every 10 seconds; click **Scan again** at any time.
 - **Connect**: click **Connect** next to a discovered node; the other DSH shows a **Pairing request**, where you click **Allow**. Both sides generate and exchange a shared token, save each other as peers, and hot-reload. The waiting page refreshes and reports **Paired**.
@@ -168,7 +168,7 @@ Address and TLS notes:
 
 | Field | Default | Description |
 |---|---|---|
-| `name` | Required (bundle default `dsh-node`) | This node's name; at most 48 characters and 48 UTF-8 bytes, allowing only letters, numbers, combining marks, `.`, `_`, and `-`; no whitespace or invisible characters. A peer's `peers[].name` must match it; a node name and a peer name may be the same. |
+| `name` | Omitted — a stable random-style name is generated (e.g. `dsh-1a2b3c4d`) | This node's name. When omitted, the plugin derives a random-looking stable default from the host name and the first non-loopback MAC address, so it stays the same across reloads; the bundle does not hard-code `name`. When set explicitly: at most 48 characters and 48 UTF-8 bytes, allowing only letters, numbers, combining marks, `.`, `_`, and `-`; no whitespace or invisible characters. A peer's `peers[].name` must match it; a node name and a peer name may be the same. |
 | `listen` | Bundle default `{ host: '0.0.0.0', port: 43871 }`; `null` when omitted | `null` or `{ host, port, tls?: { certFile, keyFile } }`. `host: 0.0.0.0` binds all interfaces; `port` is 1–65535. `tls` requires PEM certificate and private-key files. |
 | `peers` | `[]` | Peer list. Each entry is `{ name, token, url?, caFile? }`: `name` follows the same naming rules as above; an omitted or null `url` makes the peer pull-only; `caFile` verifies a custom HTTPS CA. |
 | `pollIntervalMs` | `0` | 0 disables polling. A positive value polls every peer with a `url` for pending messages and acknowledges them. Minimum 250, maximum 60000. |
@@ -186,7 +186,8 @@ Notes:
 - `peers[].url` accepts only an `http://` or `https://` origin (no username/password, path, query, or fragment).
 - `token` must contain at least 16 visible ASCII characters; different peers cannot share one token.
 - Peer names must be unique, but a peer name may equal the local node name; tokens must still be unique.
-- Cordis strictly validates the configuration; unknown fields, a missing `name`, invalid URLs, duplicate names/tokens, and similar mistakes prevent the plugin from loading with a clear error.
+- Older versions hard-coded `name` as `dsh-node`. On upgrade, that legacy default is replaced with a random default name and the plugin hot-reloads once; all other explicit names are left alone.
+- Cordis strictly validates the configuration; unknown fields, an invalid explicit `name`, invalid URLs, duplicate names/tokens, and similar mistakes prevent the plugin from loading with a clear error; omitting `name` is valid and uses the generated random default.
 - After configuration changes, DSH reloads this plugin. Pending messages are held in memory and are lost on reload or restart; make sure no unacknowledged queue remains before changing config.
 - The inbox is discovered by **exact title** `DSH Peer Inbox · <name>`. Changing `name` creates a new inbox under the new title on next use; the old inbox is not migrated or deleted.
 - Automatic discovery skips archived inboxes with the same title, so archiving the inbox and then receiving a message may create a new same-titled session. To pause receiving, disable the plugin, remove `peers`, or disable the corresponding pushes. If you pinned `inboxSessionId`, an archived target produces an error asking you to unarchive it.

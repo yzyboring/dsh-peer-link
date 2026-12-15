@@ -1,6 +1,6 @@
 {
   "name": "dsh-peer-link",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": false,
   "description": "DSH 节点双向通信：共享令牌认证，局域网直连，外网可通过自行部署的公网中继或单公网端拉取轮询；含三个 Agent 工具与专用收件箱会话。 / Bidirectional messaging for DeepSeek Harness (DSH) nodes: shared-token auth, direct LAN links, a self-hosted public relay for two private nodes, or pull polling through one public endpoint; three agent tools and a dedicated inbox session.",
   "keywords": [
