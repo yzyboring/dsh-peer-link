@@ -2,7 +2,7 @@
   "name": "dsh-peer-link",
   "version": "1.0.0",
   "private": false,
-  "description": "Bidirectional peer-to-peer messaging for DeepSeek Harness: LAN direct or a single public endpoint with pull polling.",
+  "description": "DSH 节点双向通信：共享令牌认证，局域网直连或经单一公网入口拉取轮询；含三个 Agent 工具与专用收件箱会话。 / Bidirectional messaging for DeepSeek Harness (DSH) nodes: shared-token auth, direct LAN links or pull polling through a single public endpoint; three agent tools and a dedicated inbox session.",
   "keywords": [
     "dsh",
     "dsh-plugin",
