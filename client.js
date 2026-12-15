@@ -132,7 +132,7 @@ window.__ModuleLoader__.load({
       errUnknownField: '包含未知字段，可能拼错了',
       errInboxId: '必须是非空的可见会话 ID',
       lanTitle: '局域网自动发现',
-      nearbyTitle: '附近的 DSH',
+      nearbyTitle: '可用 DSH',
       lanDescription: '同一局域网内会主动发现其他 DSH，不用手动填写地址或令牌。',
       connectionsTitle: '所有连接',
       connectionsOnHint: '已开启 · 局域网 / 消息 / 中继',
@@ -140,7 +140,7 @@ window.__ModuleLoader__.load({
       connectionsOffBadge: '已关闭',
       savedShort: '已保存',
       unsavedShort: '未保存',
-      lanNoDevices: '未发现附近设备。',
+      lanNoDevices: '未发现可用的 DSH。',
       lanWifiHint: '开启后，同一局域网内的 DSH 可以发现本机并发起配对。',
       pairedTitle: '已配对节点',
       pairedSummary: '共 {total} 个 · {online} 个在线',
@@ -151,7 +151,7 @@ window.__ModuleLoader__.load({
       myNetworksTitle: '我的保存',
       nearbyTag: '局域网',
       myNetworksSummary: '中继 {relays} 个 · DSH {total} 个 · 在线 {online} 个',
-      networksNone: '还没有已连接的网络或 DSH。',
+      networksNone: '还没有已配对的中继或 DSH。',
       relayDshCount: '已配对 {count} 个 DSH',
       relayManagementTitle: '中继设置',
       savedRelaysTitle: '已保存的中继',
@@ -359,7 +359,7 @@ window.__ModuleLoader__.load({
       errUnknownField: 'has an unknown field; check for a typo',
       errInboxId: 'must be a non-empty visible Session ID',
       lanTitle: 'LAN auto-discovery',
-      nearbyTitle: 'Nearby DSH',
+      nearbyTitle: 'Available DSH',
       lanDescription: 'Other DSH nodes on the same LAN are discovered automatically; no addresses or tokens to type.',
       connectionsTitle: 'All connections',
       connectionsOnHint: 'On · LAN / messages / relays',
@@ -367,7 +367,7 @@ window.__ModuleLoader__.load({
       connectionsOffBadge: 'Off',
       savedShort: 'Saved',
       unsavedShort: 'Unsaved',
-      lanNoDevices: 'No nearby devices found.',
+      lanNoDevices: 'No available DSH found.',
       lanWifiHint: 'When on, DSH nodes on the same LAN can discover this node and request pairing.',
       pairedTitle: 'Paired nodes',
       pairedSummary: '{total} paired · {online} online',
@@ -378,7 +378,7 @@ window.__ModuleLoader__.load({
       myNetworksTitle: 'My saved',
       nearbyTag: 'LAN',
       myNetworksSummary: '{relays} relays · {total} DSH · {online} online',
-      networksNone: 'No connected networks or DSH nodes yet.',
+      networksNone: 'No paired relays or DSH yet.',
       relayDshCount: '{count} paired DSH',
       relayManagementTitle: 'Relay settings',
       savedRelaysTitle: 'Saved relays',
@@ -1609,29 +1609,35 @@ window.__ModuleLoader__.load({
       const networksSection = h('section', { className: 'dshpl-group' },
         h('div', { className: 'dshpl-group-head' },
           h('h3', { className: 'dshpl-group-title' }, t('myNetworksTitle')),
-          connectionsEnabled && lan?.discovering === true
-            ? h('span', { className: 'dshpl-caption' }, t('lanScanning'))
-            : null,
-          connectionsEnabled && lanReady
-            ? h('button', {
-                type: 'button',
-                className: 'dshpl-btn dshpl-btn-small dshpl-group-action',
-                disabled: lanBusy !== null,
-                onClick: () => { void runLanAction('scan') },
-              }, lanBusy === 'scan' ? t('lanScanning') : t('lanScan'))
-            : null,
         ),
         h('div', { className: 'dshpl-card dshpl-net-list' },
           relayNetRows.length === 0 && directNetRows.length === 0
-            && (!connectionsEnabled || nearbyContent.length === 0)
-            ? h('div', { className: 'dshpl-empty' }, t(connectionsEnabled ? 'lanNoDevices' : 'networksNone'))
-            : h(React.Fragment, null,
-                relayNetRows,
-                directNetRows,
-                connectionsEnabled ? nearbyContent : null,
-              ),
+            ? h('div', { className: 'dshpl-empty' }, t('networksNone'))
+            : h(React.Fragment, null, relayNetRows, directNetRows),
         ),
       )
+
+      const availableSection = connectionsEnabled
+        ? h('section', { className: 'dshpl-group' },
+            h('div', { className: 'dshpl-group-head' },
+              h('h3', { className: 'dshpl-group-title' }, t('nearbyTitle')),
+              lan?.discovering === true ? h('span', { className: 'dshpl-caption' }, t('lanScanning')) : null,
+              lanReady
+                ? h('button', {
+                    type: 'button',
+                    className: 'dshpl-btn dshpl-btn-small dshpl-group-action',
+                    disabled: lanBusy !== null,
+                    onClick: () => { void runLanAction('scan') },
+                  }, lanBusy === 'scan' ? t('lanScanning') : t('lanScan'))
+                : null,
+            ),
+            h('div', { className: 'dshpl-card dshpl-net-list' },
+              nearbyContent.length > 0
+                ? nearbyContent
+                : h('div', { className: 'dshpl-empty' }, t('lanNoDevices')),
+            ),
+          )
+        : null
 
       const statusSection = h('section', { className: 'dshpl-group' },
         h('div', { className: 'dshpl-group-head' },
@@ -2114,6 +2120,7 @@ window.__ModuleLoader__.load({
           noticeNode,
           topSection,
           networksSection,
+          availableSection,
           wanSection,
           advancedDetails,
         ),
