@@ -84,7 +84,7 @@ window.__ModuleLoader__.load({
       unpair: '取消配对',
       pairCanceled: '已取消配对。',
       relayBlockedPeers: '已取消配对：',
-      relayBlockedHint: '。重新点“一键连接中继”可重新发现。',
+      relayBlockedHint: '。重新填入该中继地址并点“一键连接中继”可重新发现。',
       addPeer: '添加对端',
       noPeers: '还没有对端。点击“添加对端”开始。',
       advanced: '高级设置',
@@ -184,22 +184,31 @@ window.__ModuleLoader__.load({
       lanAutoHint: '进入本页后会主动扫描一次，之后每 10 秒自动重新扫描。',
       lanFootnote: '发现使用 UDP 43872；关闭本区开关后不再被发现或配对；配对使用局域网 HTTP，请只在可信网络中使用。',
       wanTitle: '公网中继',
-      wanDescription: '两台内网 DSH 都只主动连接同一个公网中继：填相同的中继地址和连接密码即可自动互相发现并对端，不需要公网 IP 或端口映射。',
+      wanDescription: '每台中继用一个连接密码区分一组：使用相同中继地址和连接密码的 DSH 会自动互相发现并对端。可同时添加多个中继，各组互不串组，不需要公网 IP 或端口映射。',
       wanPasswordLabel: '本机远程连接密码（公网端设置）',
       wanPasswordHint: '设置后，另一台 DSH 可用你的公网地址 + 此密码自动连接本机；留空并保存则关闭远程自动配对。',
       wanPasswordPlaceholder: '至少 8 个字符',
       wanSavePassword: '保存密码',
-      wanConnectTitle: '连接中继',
+      wanConnectTitle: '添加或连接中继',
       wanAddressLabel: '中继服务器地址',
       wanAddressPlaceholder: 'https://中继地址',
       wanConnectPasswordLabel: '中继连接密码',
       wanConnect: '一键连接中继',
       wanConnecting: '连接中继中…',
-      wanConnected: '中继连接成功；另一台 DSH 连接同一中继后会自动加入。',
+      wanConnected: '中继连接成功；使用同一中继和连接密码的 DSH 会自动加入。',
       wanFailed: '中继连接失败：',
       wanHttpsHint: '请使用 https:// 中继地址；连接密码由中继管理员提供。',
       relayConnectedTitle: '中继服务已启用',
       relayConnectedTo: '中继地址：',
+      relayConfiguredTitle: '已配置中继',
+      relayConnectedDsh: '已连接 DSH：',
+      editRelay: '编辑',
+      removeRelay: '删除中继',
+      relayRemoved: '已移除中继。',
+      wanEditTitle: '编辑中继',
+      wanSaveEdit: '保存并连接',
+      cancelEdit: '取消编辑',
+      relayUpdated: '中继已更新并重新连接。',
       relayWaiting: '中继已启用，当前没有通过中继连接的对端。',
       relayPeers: '已发现中继对端：',
       moreSettings: '更多字段与限额（可选）',
@@ -282,7 +291,7 @@ window.__ModuleLoader__.load({
       unpair: 'Unpair',
       pairCanceled: 'Unpaired.',
       relayBlockedPeers: 'Unpaired: ',
-      relayBlockedHint: '. Click “Connect to relay” again to rediscover.',
+      relayBlockedHint: '. Enter this relay again and click “Connect to relay” to rediscover.',
       addPeer: 'Add peer',
       noPeers: 'No peers yet. Click “Add peer” to start.',
       advanced: 'Advanced settings',
@@ -382,22 +391,31 @@ window.__ModuleLoader__.load({
       lanAutoHint: 'Entering this page scans once, then rescans automatically every 10 seconds.',
       lanFootnote: 'Discovery uses UDP 43872; turning this section off hides this node and blocks pairing; LAN pairing uses HTTP, so use it only on trusted networks.',
       wanTitle: 'Public relay',
-      wanDescription: 'Both DSH nodes sit behind NAT and connect outbound to the same public relay. Enter the same relay URL and connection password on both nodes to discover and pair automatically; no public IP or port forwarding is needed.',
+      wanDescription: 'Each relay password identifies one group: DSH nodes using the same relay URL and connection password discover and pair automatically. Add several relays at once; groups stay isolated, with no public IP or port forwarding needed.',
       wanPasswordLabel: 'This node’s remote connection password (public node)',
       wanPasswordHint: 'When set, another DSH can connect here using your public address and this password. Clear it and save to disable remote auto-pairing.',
       wanPasswordPlaceholder: 'At least 8 characters',
       wanSavePassword: 'Save password',
-      wanConnectTitle: 'Connect to relay',
+      wanConnectTitle: 'Add or connect a relay',
       wanAddressLabel: 'Relay server address',
       wanAddressPlaceholder: 'https://relay-address',
       wanConnectPasswordLabel: 'Relay connection password',
       wanConnect: 'Connect to relay',
       wanConnecting: 'Connecting to relay…',
-      wanConnected: 'Relay connected. The other DSH will join automatically when it connects to the same relay.',
+      wanConnected: 'Relay connected. DSH nodes using the same relay and connection password will join automatically.',
       wanFailed: 'Relay connection failed: ',
       wanHttpsHint: 'Use an https:// relay address; the connection password is provided by the relay administrator.',
       relayConnectedTitle: 'Relay enabled',
       relayConnectedTo: 'Relay address: ',
+      relayConfiguredTitle: 'Configured relays',
+      relayConnectedDsh: 'Connected DSH: ',
+      editRelay: 'Edit',
+      removeRelay: 'Delete relay',
+      relayRemoved: 'Relay removed.',
+      wanEditTitle: 'Edit relay',
+      wanSaveEdit: 'Save and connect',
+      cancelEdit: 'Cancel edit',
+      relayUpdated: 'Relay updated and reconnected.',
       relayWaiting: 'Relay is enabled; no peers are connected through the relay yet.',
       relayPeers: 'Discovered relay peers: ',
       moreSettings: 'More fields and limits (optional)',
@@ -596,10 +614,12 @@ window.__ModuleLoader__.load({
         rateLimitPerMinute: String(config.rateLimitPerMinute ?? 60),
         lanEnabled: config.lanEnabled !== false,
         remotePassword: typeof config.remotePassword === 'string' ? config.remotePassword : '',
-        relayUrl: typeof config.relayUrl === 'string' ? config.relayUrl : '',
-        relaySecret: typeof config.relaySecret === 'string' ? config.relaySecret : '',
-        relayClientId: typeof config.relayClientId === 'string' ? config.relayClientId : '',
-        relayBlocked: Array.isArray(config.relayBlocked) ? config.relayBlocked.filter((name) => typeof name === 'string') : [],
+        relays: Array.isArray(config.relays) ? config.relays.map((relay) => ({
+          url: typeof relay.url === 'string' ? relay.url : '',
+          secret: typeof relay.secret === 'string' ? relay.secret : '',
+          clientId: typeof relay.clientId === 'string' ? relay.clientId : '',
+          blocked: Array.isArray(relay.blocked) ? relay.blocked.filter((name) => typeof name === 'string') : [],
+        })) : [],
       }
     }
 
@@ -635,10 +655,14 @@ window.__ModuleLoader__.load({
         rateLimitPerMinute: numeric(draft.rateLimitPerMinute, 60),
         lanEnabled: draft.lanEnabled !== false,
         ...(draft.remotePassword.trim() === '' ? {} : { remotePassword: draft.remotePassword.trim() }),
-        ...(draft.relayUrl.trim() !== '' && draft.relaySecret.trim() !== '' && draft.relayClientId.trim() !== ''
-          ? { relayUrl: draft.relayUrl.trim(), relaySecret: draft.relaySecret.trim(), relayClientId: draft.relayClientId.trim() }
+        ...(Array.isArray(draft.relays) && draft.relays.length > 0
+          ? { relays: draft.relays.map((relay) => ({
+              url: relay.url.trim(),
+              secret: relay.secret.trim(),
+              clientId: relay.clientId.trim(),
+              ...(Array.isArray(relay.blocked) && relay.blocked.length > 0 ? { blocked: relay.blocked } : {}),
+            })) }
           : {}),
-        ...(Array.isArray(draft.relayBlocked) && draft.relayBlocked.length > 0 ? { relayBlocked: draft.relayBlocked } : {}),
       }
     }
 
@@ -724,6 +748,7 @@ window.__ModuleLoader__.load({
       const [remoteBusy, setRemoteBusy] = useState(false)
       const [remoteError, setRemoteError] = useState(null)
       const [remoteSuccess, setRemoteSuccess] = useState(false)
+      const [editingRelayUrl, setEditingRelayUrl] = useState(null)
       const [nameInput, setNameInput] = useState('')
       const lanOutgoingRef = useRef([])
       const dirtyRef = useRef(false)
@@ -912,14 +937,18 @@ window.__ModuleLoader__.load({
       function removePeer(index) {
         setDraft((previous) => {
           const peer = previous.peers[index]
-          const isRelayPeer = peer !== undefined && previous.relayUrl.trim() !== ''
-            && peer.url.trim() === previous.relayUrl.trim()
+          const peerUrl = peer === undefined ? '' : (peer.url ?? '').trim()
+          const peerName = peer === undefined ? '' : (peer.name ?? '').trim()
+          const isRelayPeer = peerName !== ''
+            && previous.relays.some((relay) => relay.url === peerUrl)
           return {
             ...previous,
             peers: previous.peers.filter((_, peerIndex) => peerIndex !== index),
-            relayBlocked: isRelayPeer
-              ? [...new Set([...(previous.relayBlocked ?? []), peer.name.trim()])]
-              : previous.relayBlocked ?? [],
+            relays: isRelayPeer
+              ? previous.relays.map((relay) => relay.url === peerUrl
+                  ? { ...relay, blocked: [...new Set([...(relay.blocked ?? []), peerName])] }
+                  : relay)
+              : previous.relays,
           }
         })
         markEdited()
@@ -1084,22 +1113,50 @@ window.__ModuleLoader__.load({
         await save(undefined, { ...draft, name: nextName })
       }
 
-      async function cancelPairNames(names, blockNames) {
+      async function cancelPeer(peer) {
         if (saving || draft === null) return
-        const removing = new Set(names)
-        if (removing.size === 0) return
-        const blocked = new Set([...(draft.relayBlocked ?? []), ...blockNames])
+        const relay = draft.relays.find((candidate) => candidate.url === peer.url)
         await save(undefined, {
           ...draft,
-          peers: draft.peers.filter((peer) => !removing.has(peer.name)),
-          relayBlocked: [...blocked],
+          peers: draft.peers.filter((candidate) => candidate.name !== peer.name),
+          relays: relay === undefined
+            ? draft.relays
+            : draft.relays.map((candidate) => candidate.url === relay.url
+                ? { ...candidate, blocked: [...new Set([...(candidate.blocked ?? []), peer.name])] }
+                : candidate),
         }, t('pairCanceled'))
       }
 
-      async function cancelPeer(peer) {
+      async function removeRelay(url) {
         if (saving || draft === null) return
-        const isRelay = draft.relayUrl.trim() !== '' && peer.url === draft.relayUrl.trim()
-        await cancelPairNames([peer.name], isRelay ? [peer.name] : [])
+        if (editingRelayUrl === url) {
+          setEditingRelayUrl(null)
+          setRemoteAddress('')
+          setRemoteConnectPassword('')
+        }
+        setRemoteError(null)
+        setRemoteSuccess(false)
+        await save(undefined, {
+          ...draft,
+          relays: draft.relays.filter((relay) => relay.url !== url),
+          peers: draft.peers.filter((peer) => peer.url !== url),
+        }, t('relayRemoved'))
+      }
+
+      function startEditRelay(relay) {
+        setEditingRelayUrl(relay.url)
+        setRemoteAddress(relay.url)
+        setRemoteConnectPassword(relay.secret)
+        setRemoteError(null)
+        setRemoteSuccess(false)
+      }
+
+      function cancelEditRelay() {
+        setEditingRelayUrl(null)
+        setRemoteAddress('')
+        setRemoteConnectPassword('')
+        setRemoteError(null)
+        setRemoteSuccess(false)
       }
 
       async function saveRemotePassword() {
@@ -1117,15 +1174,21 @@ window.__ModuleLoader__.load({
         }
         setRemoteBusy(true)
         try {
+          const previousUrl = editingRelayUrl
           const result = await apiRequest('/relay', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ url: remoteAddress, password: remoteConnectPassword }),
+            body: JSON.stringify({
+              url: remoteAddress,
+              password: remoteConnectPassword,
+              ...(previousUrl === null ? {} : { previousUrl }),
+            }),
           })
           const next = await readFreshState()
           applyState(next, true)
-          setNotice({ kind: 'success', text: t('wanConnected') })
+          setNotice({ kind: 'success', text: previousUrl === null ? t('wanConnected') : t('relayUpdated') })
           setRemoteSuccess(true)
+          setEditingRelayUrl(null)
           setRemoteAddress('')
           setRemoteConnectPassword('')
           if ((next.status?.peers ?? []).some((peer) => typeof peer.url === 'string')) void runProbe()
@@ -1416,7 +1479,7 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'dshpl-empty' }, t('pairedNone'))
             : peerStatusList.map((peer) => {
                 const statusKey = peer.status ?? 'not_probed'
-                const isRelay = draft.relayUrl !== '' && peer.url === draft.relayUrl
+                const isRelay = draft.relays.some((relay) => relay.url === peer.url)
                 const transport = isRelay ? t('pairedViaRelay') : peer.url === undefined ? t('pairedViaPull') : t('pairedViaDirect')
                 return h('div', { className: 'dshpl-lan-node dshpl-paired-node', key: peer.name },
                   h('div', { className: 'dshpl-lan-node-info' },
@@ -1787,27 +1850,50 @@ window.__ModuleLoader__.load({
         ),
       )
 
-      const relayPeers = draft.relayUrl === ''
-        ? []
-        : (status.peers ?? []).filter((peer) => peer.url === draft.relayUrl)
+      const relayEntryNodes = draft.relays.map((relay) => {
+        const relayPeers = (status.peers ?? []).filter((peer) => peer.url === relay.url)
+        const peerSummary = relayPeers
+          .map((peer) => `${peer.name} · ${t(STATUS_KEYS[peer.status] ?? 'statusNotProbed')}`)
+          .join(', ')
+        const blocked = relay.blocked ?? []
+        return h('div', { className: 'dshpl-relay-entry', key: relay.url },
+          h('div', { className: 'dshpl-relay-entry-head' },
+            h('code', { className: 'dshpl-url dshpl-relay-url' }, relay.url),
+            h('div', { className: 'dshpl-lan-actions' },
+              h('button', {
+                type: 'button',
+                className: 'dshpl-btn dshpl-btn-small',
+                disabled: saving || probing || remoteBusy,
+                onClick: () => { startEditRelay(relay) },
+              }, t('editRelay')),
+              h('button', {
+                type: 'button',
+                className: 'dshpl-btn dshpl-btn-small',
+                disabled: saving || probing || remoteBusy,
+                onClick: () => { void removeRelay(relay.url) },
+              }, t('removeRelay')),
+            ),
+          ),
+          h('div', { className: 'dshpl-hint' },
+            relayPeers.length === 0 ? t('relayWaiting') : `${t('relayConnectedDsh')}${peerSummary}`),
+          blocked.length > 0
+            ? h('div', { className: 'dshpl-hint' }, `${t('relayBlockedPeers')}${blocked.join('、')}${t('relayBlockedHint')}`)
+            : null,
+        )
+      })
       const wanSection = h('section', { className: 'dshpl-group' },
         h('h3', { className: 'dshpl-group-title' }, t('wanTitle')),
         h('div', { className: 'dshpl-card' },
           h('p', { className: 'dshpl-section-intro' }, t('wanDescription')),
-          draft.relayUrl !== ''
+          draft.relays.length > 0
             ? h('div', { className: 'dshpl-lan-block' },
-                h('div', { className: 'dshpl-lan-block-title' }, t('relayConnectedTitle')),
-                h('div', { className: 'dshpl-hint' }, `${t('relayConnectedTo')}${draft.relayUrl}`),
-                relayPeers.length === 0 && (draft.relayBlocked ?? []).length === 0
-                  ? h('div', { className: 'dshpl-hint' }, t('relayWaiting'))
-                  : null,
-                (draft.relayBlocked ?? []).length > 0
-                  ? h('div', { className: 'dshpl-hint' }, `${t('relayBlockedPeers')}${draft.relayBlocked.join('、')}${t('relayBlockedHint')}`)
-                  : null,
+                h('div', { className: 'dshpl-lan-block-title' }, t('relayConfiguredTitle')),
+                relayEntryNodes,
               )
             : null,
           h('div', { className: 'dshpl-lan-block' },
-            h('div', { className: 'dshpl-lan-block-title' }, t('wanConnectTitle')),
+            h('div', { className: 'dshpl-lan-block-title' },
+              editingRelayUrl === null ? t('wanConnectTitle') : t('wanEditTitle')),
             h('div', { className: 'dshpl-grid2' },
               h(Field, { id: 'dshpl-wan-address', label: t('wanAddressLabel') },
                 h('input', {
@@ -1845,13 +1931,21 @@ window.__ModuleLoader__.load({
             remoteSuccess
               ? h('div', { className: 'dshpl-notice dshpl-notice-success', role: 'status' }, t('wanConnected'))
               : null,
-            h('div', null,
+            h('div', { className: 'dshpl-lan-actions' },
               h('button', {
                 type: 'button',
                 className: 'dshpl-btn dshpl-btn-primary',
                 disabled: remoteBusy || saving,
                 onClick: () => { void remoteConnect() },
-              }, remoteBusy ? t('wanConnecting') : t('wanConnect')),
+              }, remoteBusy ? t('wanConnecting') : editingRelayUrl === null ? t('wanConnect') : t('wanSaveEdit')),
+              editingRelayUrl !== null
+                ? h('button', {
+                    type: 'button',
+                    className: 'dshpl-btn',
+                    disabled: remoteBusy,
+                    onClick: cancelEditRelay,
+                  }, t('cancelEdit'))
+                : null,
             ),
           ),
         ),
@@ -2050,6 +2144,9 @@ window.__ModuleLoader__.load({
 .dshpl-paired-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .dshpl-paired-name { font-size: 13px; }
 .dshpl-transport { font-size: 11px; line-height: 1.6; color: var(--dsw-alias-label-secondary); padding: 1px 7px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px; white-space: nowrap; }
+.dshpl-relay-entry { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; background: var(--dsw-alias-bg-base); }
+.dshpl-relay-entry-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dshpl-relay-url { font-size: 12px; overflow-wrap: anywhere; }
 .dshpl-lan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .dshpl-peer-list { display: flex; flex-direction: column; gap: 10px; }
 .dshpl-peer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

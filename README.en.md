@@ -16,19 +16,22 @@ After installing and enabling the plugin, open the account menu at the bottom-le
 - **Listener on by default**: the plugin listens on `0.0.0.0:43871` by default and can be discovered by other DSH nodes on the same LAN.
 - **Automatic scanning**: entering this page scans once, then rescans every 10 seconds; click **Scan again** at any time.
 - **Connect**: click **Connect** next to a discovered node; the other DSH shows a **Pairing request**, where you click **Allow**. Both sides generate and exchange a shared token, save each other as peers, and hot-reload. The waiting page refreshes and reports **Paired**.
-- **Paired nodes**: a dedicated **Paired nodes** card labels every peer with **Online / Offline**, its connection type (**Public relay** / **Direct** / **Pull only**), and its address; online status refreshes every 15 seconds. The LAN scan list shows only unpaired candidates, avoiding duplicate and ambiguous state.
-- **Unpair**: click **Unpair** in the **Paired nodes** card to remove the peer and save. Unpaired relay peers are not re-added by the next directory sync; click **Connect to relay** again to rediscover them.
+- **Paired nodes**: a dedicated **Paired nodes** card labels every peer with **Online / Offline**, its connection type (**Public relay** / **Direct** / **Pull only**), and its address; for a relay peer, the address is its relay. Online status refreshes every 15 seconds. The LAN scan list shows only unpaired candidates, avoiding duplicate and ambiguous state.
+- **Unpair**: click **Unpair** in the **Paired nodes** card to remove the peer and save. Unpaired relay peers are not re-added by the next directory sync; enter that relay again and click **Connect to relay** (or edit the relay and save) to rediscover them.
 - **Turn off**: the **Turn off** button on the main page stops LAN discovery and pairing. Other DSH nodes can no longer discover or start pairing with this node; existing manual peers and public-relay connections are unaffected. Click **Turn on** to resume.
 
 LAN discovery uses UDP `43872` and runs with the plugin whenever LAN discovery and connection are on and a suitable listener exists. One-click pairing currently supports HTTP listeners only and uses LAN HTTP, so use it only on trusted networks. Configure TLS in Advanced settings if you need an HTTPS listener.
 
 ### Public relay (both nodes behind NAT)
 
-When both DSH nodes are behind NAT but can reach the internet, connect both outbound to the same public relay server. No public IP, port forwarding, or manual node-name/token entry is needed.
+When both DSH nodes are behind NAT but can reach the internet, connect both outbound to the same public relay server. No public IP, port forwarding, or manual node-name/token entry is needed. You can add several relays at once; each `relay address + connection password` is its own directory, and DSH nodes from different relays never share a group.
 
 1. Deploy `relay/server.py` from this repository on a public server (a zero-third-party-dependency Python 3 relay listening on HTTPS port `443`; see `relay/README.md`).
 2. Install DSH Peer Link on both DSH nodes, open Settings → DSH Peer Link → **Public relay**, enter the same **Relay server address** (for example `https://your-public-ip`) and **Relay connection password**, then click **Connect to relay**.
-3. Both nodes only make outbound HTTPS requests. The relay groups clients that share a password and hands them per-peer route tokens. The plugin adds the discovered peer, saves it, and enables pull polling (`pollIntervalMs` at least `1000`). One node shows “waiting for the other DSH”; when the second joins it appears online automatically.
+3. Both nodes only make outbound HTTPS requests. The relay groups clients that share a password and hands them per-peer route tokens. The plugin adds the discovered peer, saves it, and enables pull polling (`pollIntervalMs` at least `1000`). One node shows a relay with no peers yet; when the second joins it appears online automatically.
+4. To use more relays, enter another relay address and password under **Add or connect a relay** and click **Connect to relay**. The plugin keeps all relays active simultaneously. Each **Configured relays** row shows its address and connected DSH nodes, with **Edit** (change the address or password and reconnect) and **Delete relay** (also remove its peers) actions. Paired-node rows show the relay address they belong to.
+
+Each relay server process uses one connection password, i.e. one group. If one server must host several groups, deploy several relay instances (different ports and passwords) and add them as separate relay addresses.
 
 The relay only provides a group directory and message forwarding. Messages are terminated at the relay over HTTPS and queued in memory (not end-to-end encrypted; the relay operator can read message contents). Directory and queue state is cleared on relay restart, but clients re-register automatically.
 
@@ -38,7 +41,7 @@ The relay only provides a group directory and message forwarding. Messages are t
 
 - Each DSH node has a node name (`name`) and a shared token (`token`); configure `listen` and peer `url` entries for your topology. The two nodes may use the same node name.
 - **LAN auto-discovery**: listening and discovery are on by default; opening the settings page scans for nearby DSH nodes, and other DSH nodes can discover this one too. Click “Connect”, approve once on the other side, and both peer entries and a token are saved.
-- **One-click public relay**: both private DSH nodes connect to the same relay address with the same connection password; the relay discovers the peer and issues tokens, and the plugin saves the peer and enables polling automatically. Both nodes use outbound HTTPS only; no inbound port is needed.
+- **Multiple public relays**: both private DSH nodes connect to the same relay address with the same connection password; the relay discovers the peer and issues tokens, and the plugin saves the peer and enables polling automatically. Relays can be added, edited, or deleted independently, and each relay is its own group. Both nodes use outbound HTTPS only; no inbound port is needed.
 - **Direct LAN**: when both nodes can reach the other's listener, messages use direct bidirectional POST requests with low latency.
 - **Only one node publicly reachable**: the public node listens and stores messages waiting for delivery, while the private node sets `pollIntervalMs` and polls the public node. The private side needs neither a public IP nor an inbound port; both directions work.
 - Agents use three tools:
@@ -179,14 +182,12 @@ Address and TLS notes:
 | `requestTimeoutMs` | `10000` | Outbound HTTP(S) request timeout; 1000–60000. Status probes use a shorter timeout capped at 3000 ms. |
 | `rateLimitPerMinute` | `60` | Message delivery requests allowed per authenticated peer per minute; 1–600. Requests are counted before parsing/validation, so malformed, oversized, duplicate, or conflicting POSTs also consume quota; exceeding the limit returns 429 with a retry delay. |
 | `lanEnabled` | `true` | Enables LAN discovery and pairing. Setting it to `false` hides this node from scans and blocks new LAN pairing, while leaving the listener, existing manual peers, and public-relay connections unchanged. |
-| `relayUrl` | Unset | HTTP(S) origin of the public relay (normally `https://public-ip` or a domain). Must be set together with `relaySecret` and `relayClientId`. |
-| `relaySecret` | Unset | Relay connection password (8–512 visible ASCII characters); stored in this node's profile and sent only in HTTPS request bodies. |
-| `relayClientId` | Unset | Random client ID assigned by the relay for directory sync and per-peer token issuance. |
-| `relayBlocked` | Unset | Names of unpaired relay peers (at most 64). Directory sync skips these names to prevent automatic re-pairing. Clicking **Connect to relay** again clears the list. |
+| `relays` | Unset | Public relays that can stay enabled simultaneously, at most 16 entries; each is `{ url, secret, clientId, blocked? }`. `url` is unique; `secret` is its relay connection password (8–512 visible ASCII characters); `clientId` is used for directory sync; `blocked` lists that relay's unpaired peer names (at most 64). Each relay is an independent group, and `peers[].url` identifies its relay. |
 
 Notes:
 
 - `peers[].url` accepts only an `http://` or `https://` origin (no username/password, path, query, or fragment).
+- Legacy top-level `relayUrl`, `relaySecret`, `relayClientId`, and `relayBlocked` are still read and normalize into one `relays` entry; saving writes `relays`. Do not set both forms at once.
 - `token` must contain at least 16 visible ASCII characters; different peers cannot share one token.
 - Peer names must be unique, but a peer name may equal the local node name; tokens must still be unique.
 - Older versions hard-coded `name` as `dsh-node`. On upgrade, that legacy default is replaced with a random default name and the plugin hot-reloads once; all other explicit names are left alone.
@@ -195,8 +196,8 @@ Notes:
 - The inbox is discovered by **exact title** `DSH Peer Inbox · <name>`. Changing `name` creates a new inbox under the new title on next use; the old inbox is not migrated or deleted.
 - Automatic discovery skips archived inboxes with the same title, so archiving the inbox and then receiving a message may create a new same-titled session. To pause receiving, disable the plugin, remove `peers`, or disable the corresponding pushes. If you pinned `inboxSessionId`, an archived target produces an error asking you to unarchive it.
 - With both `listen: null` and `pollIntervalMs: 0`, the node can neither accept direct pushes nor poll; the log warns `cannot receive messages`. This configuration is usable for send-only nodes, but peers cannot deliver messages to this node.
-- `lanEnabled: false` disables only LAN discovery and pairing; it does not disable the listener or change `peers`, `pollIntervalMs`, or the relay connection. A relay one-click connection sets the local `pollIntervalMs` to at least `1000` and adds the relay-issued peer entries to `peers`.
-- In relay mode, `peers[].url` points at the relay origin and `peers[].token` is a per-direction token issued by the relay for that pair. The plugin calls `/relay/register` in the background every 5 seconds to sync the directory; peers are added or removed automatically. The older single-public-DSH `remotePassword` / `/remote-pair` configuration remains accepted for compatibility, but the settings page no longer offers it.
+- `lanEnabled: false` disables only LAN discovery and pairing; it does not disable the listener or change `peers`, `pollIntervalMs`, or the relay connection. Adding or reconnecting a relay sets the local `pollIntervalMs` to at least `1000` and adds that relay's peer entries to `peers`.
+- With multiple relays, `peers[].url` points at its relay's origin and `peers[].token` is that relay's per-direction token for the pair. Every 5 seconds the plugin calls each relay's `/relay/register` concurrently to sync directories and updates the relay-managed peers independently. If one relay is temporarily unreachable, its existing peers are kept and other relays continue. Each relay's `blocked` list applies only to its own group. The older single-public-DSH `remotePassword` / `/remote-pair` configuration remains accepted for compatibility, but the settings page no longer offers it.
 
 ## Agent tools
 
@@ -269,7 +270,7 @@ Test coverage includes:
 - settings API state reads, validation/save behavior, error mapping, inbox preparation, plus client bundle page/icon registration and Chinese/English dictionary parity.
 - LAN discovery: name/token checks, discovery and pairing requests, adding the peer after remote approval, rejection notification, unavailable-listener errors, and snapshots that never expose pairing tokens.
 - Remote pairing: password-authenticated pairing requests, the public node automatically adding a pull-only peer, the caller adding a peer with a URL and enabling polling, and wrong passwords being rejected.
-- Public relay: relay-origin normalization, directory merging/removal, client registration and wrong-password handling, per-peer tokens, and saved `pollIntervalMs`; relay-side directory, queue, ack, and password rejection were verified with a local protocol check.
+- Public relay: relay-origin normalization; independent merging/removal and name deduplication for several relays; legacy single-relay migration; per-relay unpaired lists; add/edit/reconnect/delete; wrong-password handling; per-peer tokens and saved `pollIntervalMs`; relay-side directory, queue, ack, and password rejection were verified with a local protocol check.
 
 Source layout:
 

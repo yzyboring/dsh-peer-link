@@ -198,43 +198,135 @@ test('the documented token placeholder is rejected until replaced', () => {
   )
 })
 
-test('validates the optional public relay configuration fields', () => {
+test('validates multiple relay entries and migrates legacy single-relay fields', () => {
   const config = normalizeConfig({
+    name: 'office',
+    relays: [
+      {
+        url: 'https://relay.example.com/',
+        secret: 'relay-secret-123',
+        clientId: 'client_abcdef123456',
+        blocked: ['other-node', 'other-node', 'another-node'],
+      },
+      {
+        url: 'http://127.0.0.1:9443',
+        secret: 'relay-secret-456',
+        clientId: 'client_abcdef654321',
+      },
+    ],
+  })
+  assert.equal(config.relays.length, 2)
+  assert.equal(config.relays[0].url, 'https://relay.example.com')
+  assert.equal(config.relays[0].secret, 'relay-secret-123')
+  assert.equal(config.relays[0].clientId, 'client_abcdef123456')
+  assert.deepEqual(config.relays[0].blocked, ['other-node', 'another-node'])
+  assert.equal(config.relays[1].url, 'http://127.0.0.1:9443')
+  assert.equal(config.relayUrl, undefined)
+  assert.equal(config.relayBlocked, undefined)
+
+  const legacy = normalizeConfig({
     name: 'office',
     relayUrl: 'https://relay.example.com/',
     relaySecret: 'relay-secret-123',
     relayClientId: 'client_abcdef123456',
+    relayBlocked: ['legacy-peer'],
   })
-  assert.equal(config.relayUrl, 'https://relay.example.com')
-  assert.equal(config.relaySecret, 'relay-secret-123')
-  assert.equal(config.relayClientId, 'client_abcdef123456')
-  assert.equal(normalizeConfig({
-    name: 'office',
-    relayBlocked: ['other-node', 'other-node', 'another-node'],
-  }).relayBlocked.length, 2)
+  assert.deepEqual(legacy.relays, [{
+    url: 'https://relay.example.com',
+    secret: 'relay-secret-123',
+    clientId: 'client_abcdef123456',
+    blocked: ['legacy-peer'],
+  }])
+  assert.equal(legacy.relayUrl, undefined)
+  assert.equal(legacy.relayBlocked, undefined)
+  assert.equal(normalizeConfig({ name: 'office' }).relays, undefined)
+
   assert.throws(
-    () => normalizeConfig({ name: 'office', relayBlocked: 'other-node' }),
-    /relayBlocked must be an array/,
+    () => normalizeConfig({ name: 'office', relays: 'not-an-array' }),
+    /relays must be an array/,
   )
   assert.throws(
-    () => normalizeConfig({ name: 'office', relayBlocked: ['bad name'] }),
+    () => normalizeConfig({
+      name: 'office',
+      relays: [{
+        url: 'ftp://relay.example.com',
+        secret: 'relay-secret-123',
+        clientId: 'client_abcdef123456',
+      }],
+    }),
+    /relays\[0\]\.url must use http/,
+  )
+  assert.throws(
+    () => normalizeConfig({
+      name: 'office',
+      relays: [{ url: 'https://relay.example.com', secret: 'short', clientId: 'client_abcdef123456' }],
+    }),
+    /relay secret must be 8–512/,
+  )
+  assert.throws(
+    () => normalizeConfig({
+      name: 'office',
+      relays: [{ url: 'https://relay.example.com', secret: 'relay-secret-123', clientId: 'bad id' }],
+    }),
+    /relay clientId/,
+  )
+  assert.throws(
+    () => normalizeConfig({
+      name: 'office',
+      relays: [{
+        url: 'https://relay.example.com',
+        secret: 'relay-secret-123',
+        clientId: 'client_abcdef123456',
+        blocked: 'other-node',
+      }],
+    }),
+    /blocked must be an array/,
+  )
+  assert.throws(
+    () => normalizeConfig({
+      name: 'office',
+      relays: [{
+        url: 'https://relay.example.com',
+        secret: 'relay-secret-123',
+        clientId: 'client_abcdef123456',
+        blocked: ['bad name'],
+      }],
+    }),
     /blocked peer name/,
   )
-  assert.equal(normalizeConfig({ name: 'office' }).relayUrl, undefined)
+  assert.throws(
+    () => normalizeConfig({
+      name: 'office',
+      relays: [
+        { url: 'https://relay.example.com', secret: 'relay-secret-123', clientId: 'client_abcdef123456' },
+        { url: 'https://relay.example.com/', secret: 'relay-secret-456', clientId: 'client_abcdef654321' },
+      ],
+    }),
+    /Duplicate relay URL/,
+  )
   assert.throws(
     () => normalizeConfig({ name: 'office', relayUrl: 'https://relay.example.com', relaySecret: 'relay-secret-123' }),
     /must be set together/,
   )
   assert.throws(
-    () => normalizeConfig({ name: 'office', relayUrl: 'ftp://relay.example.com', relaySecret: 'relay-secret-123', relayClientId: 'client_abcdef123456' }),
-    /relayUrl must use http/,
+    () => normalizeConfig({
+      name: 'office',
+      relays: [{ url: 'https://relay.example.com', secret: 'relay-secret-123', clientId: 'client_abcdef123456' }],
+      relayUrl: 'https://relay.example.com',
+      relaySecret: 'relay-secret-123',
+      relayClientId: 'client_abcdef123456',
+    }),
+    /cannot be combined/,
   )
   assert.throws(
-    () => normalizeConfig({ name: 'office', relayUrl: 'https://relay.example.com', relaySecret: 'short', relayClientId: 'client_abcdef123456' }),
-    /relaySecret must be 8–512/,
-  )
-  assert.throws(
-    () => normalizeConfig({ name: 'office', relayUrl: 'https://relay.example.com', relaySecret: 'relay-secret-123', relayClientId: 'bad id' }),
-    /relayClientId/,
+    () => normalizeConfig({
+      name: 'office',
+      relays: Array.from({ length: 17 }, (_, index) => ({
+        url: `https://relay${index}.example.com`,
+        secret: 'relay-secret-123',
+        clientId: 'client_abcdef123456',
+      })),
+    }),
+    /at most 16 entries/,
   )
 })

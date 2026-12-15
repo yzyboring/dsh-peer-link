@@ -134,7 +134,7 @@ export function apply(ctx, rawConfig) {
     }
   }, 'dsh-peer-link: LAN discovery lifecycle')
 
-  if (config.relayUrl !== undefined) {
+  if (Array.isArray(config.relays) && config.relays.length > 0) {
     ctx.effect(() => {
       let disposed = false
       let syncing = false
@@ -142,15 +142,25 @@ export function apply(ctx, rawConfig) {
         if (disposed || syncing) return
         syncing = true
         try {
-          const directory = await registerRelay({
-            url: config.relayUrl,
-            secret: config.relaySecret,
-            clientId: config.relayClientId,
-            name: config.name,
-            timeoutMs: Math.min(config.requestTimeoutMs, 15_000),
-          })
-          if (disposed) return
-          const next = mergeRelayPeers(config, { url: config.relayUrl, peers: directory.peers })
+          const directories = (await Promise.all(config.relays.map(async (relay) => {
+            try {
+              const directory = await registerRelay({
+                url: relay.url,
+                secret: relay.secret,
+                clientId: relay.clientId,
+                name: config.name,
+                timeoutMs: Math.min(config.requestTimeoutMs, 15_000),
+              })
+              return { url: relay.url, peers: directory.peers }
+            } catch (error) {
+              if (!disposed) {
+                ctx.logger?.debug?.(`[dsh-peer-link] Relay directory sync failed for ${relay.url}: ${error instanceof Error ? error.message : String(error)}`)
+              }
+              return null
+            }
+          }))).filter((directory) => directory !== null)
+          if (disposed || directories.length === 0) return
+          const next = mergeRelayPeers(config, directories)
           if (next !== null) await commitConfig(next)
         } catch (error) {
           if (!disposed) {

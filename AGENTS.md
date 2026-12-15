@@ -51,8 +51,8 @@ npm test        # 配置、收件箱、传输、队列、TLS、工具、设置�
 - 设置页通过 `settings.section` / `settings.section.icon` slot 与 `ctx.locale` 字典展示；可见文案需保持中英同步。配置必须经 `configEditor.edit` 校验并写入，不要在 UI 中直接改 profile 文件。
 - 设置页接口只注册在 `ctx.connection.fetch` 的 owner-only 精确路由上，不新增匿名配置/令牌路由。
 - 局域网发现按用户要求随 `lanEnabled: true` 且可用监听时常驻 UDP `43872`；主页面关闭开关后必须停止发现与配对。发现/待确认快照不得包含令牌；收到配对请求必须由接收方显式确认后才可写入对端配置。
-- 公网主流程是两端都在内网时经 `relay/server.py` 中继：`relayUrl`/`relaySecret`/`relayClientId` 成组保存；插件每 5 秒调用 `/relay/register` 同步目录，自动合并/移除带中继 URL 的对端，并把 `pollIntervalMs` 至少设为 1000。中继用独立签名密钥签发按对端定向 HMAC 令牌；`/relay/register` 密码常量时间比较、按 IP 限流，消息 1 小时、在线记录 10 分钟过期，队列每接收端上限 500。
-- 取消配对：局域网已配置节点与中继对端都可从主界面直接取消；移除的中继对端名称进入 `relayBlocked`（最多 64，目录同步跳过，`relayConnect` 清空）防止下一轮自动加回，局域网对端只删除本地 peer。
+- 公网多中继：顶层 `relays` 数组（最多 16 项，每项 `{ url, secret, clientId, blocked? }`，URL 唯一）是规范配置；可同时启用多个中继，每项是独立组（同 URL + 同密码的 DSH 才能互相发现；当前不支持同一中继多组）。旧 `relayUrl`/`relaySecret`/`relayClientId`/`relayBlocked` 在 `normalizeConfig` 中迁移为一个 `relays` 项，保存时写回 `relays`。插件每 5 秒并发调用 `/relay/register` 同步全部中继并分别合并目录，某个中继失败时保留它已有对端；`pollIntervalMs` 至少 1000。`peers[].url` 是中继 URL，已配对节点按该 URL 区分所属中继。中继用独立签名密钥签发按对端定向 HMAC 令牌；`/relay/register` 密码常量时间比较、按 IP 限流，消息 1 小时、在线记录 10 分钟过期，队列每接收端上限 500。
+- 中继管理：设置页支持添加、编辑、删除；编辑可改地址和密码并重新注册（`relayConnect` 的 `previousUrl`），重新连接清空该中继的 `blocked`；删除中继同时删除它的所有对端。取消配对只把对端名加入该中继自己的 `blocked`（最多 64，目录同步跳过），不影响其他中继；局域网对端只删除本地 peer。
 - 旧版 `remotePassword` / `/remote-pair` 兼容代码保留，但主界面不再展示；不得把中继密码或令牌写入日志。中继管理员可读取消息内容（非端到端加密），需在文档中说明。
 - 禁止破坏性 Git 命令（如 `git reset`、`git checkout --`）。
 - 未获得用户明确要求时不要 `git commit` / `git push`；本次公开发布任务属于用户明确授权范围。
