@@ -1,0 +1,79 @@
+# AGENTS.md
+
+本文件是 `dsh-peer-link` 项目的项目级协作规范。修改插件行为、配置、测试或发布流程前，先阅读本文件与相关源码。
+
+## 项目定位
+
+- 项目：**DSH Peer Link**（npm 包名 `dsh-peer-link`），面向 DeepSeek Harness（DSH）的 Host-only 插件。
+- 目标：让两台 DSH 通过共享令牌双向通信；局域网可直连，跨网络只需一端公网可达（另一端用 `pollIntervalMs` 拉取待投递队列）。
+- 兼容基线：当前按运行中的 DSH `0.3.0-rc.2` 验证，`package.json` 的 `engines.dsh` 为 `^0.3.0-rc.2`。
+- 运行要求：Node.js 22+；**零第三方运行依赖**，没有构建步骤。
+- 默认配置必须保持安全：`listen: null`、`peers: []`；不要默认开放网络端口。
+
+## 常用命令
+
+```powershell
+npm run check   # node --check 校验全部运行时模块
+npm test        # 配置、收件箱、传输、队列、TLS、工具测试
+```
+
+修改后必须运行 `npm run check` 与 `npm test`，两者均通过才能交付。
+
+## 目录与职责
+
+| 路径 | 职责 |
+|---|---|
+| `index.js` | Cordis 插件入口：注入 `tools`、`sessionController`，挂载监听/轮询与三个工具。 |
+| `lib/config.js` | 配置默认值、严格校验、Standard Schema 适配、收件箱标题规则。 |
+| `lib/transport.js` | 认证 HTTP(S) 服务端与客户端：路由、Bearer 认证、限额、限流、去重、拉取与 ack。 |
+| `lib/peer-link.js` | 业务运行时：发送、收件箱投递、入站去重、待投递 outbox、轮询生命周期、状态统计。 |
+| `lib/inbox.js` | 基于 `ctx.sessionController` 的收件箱会话发现/创建/恢复与唤醒。 |
+| `lib/tools.js` | `peer_status`、`peer_inbox`、`peer_send` 的 DSH 工具定义与 output schema。 |
+| `lib/protocol.js` | 协议常量、消息构造、来源标注、大小与 ID 校验辅助。 |
+| `lib/security.js` | Bearer 解析、token 摘要与常量时间比较。 |
+| `locale/*.json`、`icon.svg` | 插件管理器展示资源。 |
+| `test/` | Node 内置测试运行器的回归测试与 TLS 测试证书。 |
+| `cordis.patch.yml` | bundle 默认挂载行；默认不监听、无对端。 |
+
+## 代码约定
+
+- 与用户沟通使用中文；变量、函数、工具名、路由、配置字段与代码注释使用英文（清晰优先，注释可用中文）。
+- 使用 ESM、2 空格缩进、无分号；保持现有风格，不引入格式化工具或额外依赖。
+- 修改代码前先阅读相关文件，理解完整上下文；不确定的 DSH API 先查当前安装版本的源码/文档，必要时用 `cordis_inspect`。
+- 不添加不必要的第三方依赖；确需新增时先征得用户同意。
+- 异常不要静默吞掉；面向用户/模型的错误要包含可行动的说明；保留稳定错误 code（如 `peer_timeout`、`inbox_unavailable`）。
+- 禁止破坏性 Git 命令（如 `git reset`、`git checkout --`）。
+- 未获得用户明确要求时不要 `git commit` / `git push`；本次公开发布任务属于用户明确授权范围。
+
+## 安全与数据约束
+
+- token 是敏感凭据：不要打印、提交到仓库或写入日志；示例使用故意无效的占位符 `"REPLACE WITH RANDOM TOKEN"`（含空格，配置校验会拒绝）。
+- 公网访问必须使用 HTTPS（`listen.tls`）或可信隧道/反向代理；反代终止 TLS 时，DSH 监听必须绑定 `127.0.0.1`，并关闭公网明文端口。
+- 入站消息会写入收件箱会话并唤醒 Agent，消耗模型 token，且可使用该会话默认权限/工具；仅应与可信节点配对，并防范自动回复循环。
+- 保持消息大小、请求体、限流、去重缓存、outbox 容量与 pending/accepted 分页边界；修改这些限制必须同时更新 README 与测试。
+- 名称只能包含字母、数字、组合标记与 `.`、`_`、`-`，最多 48 个字符且不超过 48 UTF-8 字节；这是为了适配 DSH 默认 80 字节会话标题限制与标题规范化。
+- `.tmp-live/`、`*.log`、测试 token、临时部署密钥不得提交到 Git。
+- 真实验证 DSH profile 后，必须恢复 profile 配置、关闭测试监听并清理临时文件；如产生测试收件箱会话，需在交付中说明。
+
+## 测试与验收
+
+- 传输、认证、队列、去重、配置、收件箱、工具 schema 的改动必须补对应回归测试；不要只依赖手工验证。
+- 重要覆盖点：LAN 双节点直连、单向可达时 NAT 侧轮询公网侧（含多页 pending 与 ack 清理）、HTTPS + `caFile`、永久拒绝消息的 rejected ack、请求幂等键 `message_id`、超时/取消信号、配置占位符拒绝。
+- 插件安装后需验证真实工具：`peer_status`、`peer_inbox`、`peer_send`；如修改了收件箱投递路径，需验证真实 DSH 会话能收到带 `agent-message`/`relay` 来源标记的消息并唤醒 Agent。
+- 无图形界面截图条件时，要明确报告插件管理器页面的渲染展示未验证，不能仅凭安装成功声称视觉验证通过。
+
+## Git、发布与社区
+
+- 主分支使用 `main`；仓库：<https://github.com/yzyboring/dsh-peer-link>，公开仓库，MIT 许可证。
+- 发布前检查 `package.json` 的 `version`、`description`、`repository`、`homepage`、`bugs`、`keywords`、`engines.dsh`、`files`、`license`，以及 README、locale 与 LICENSE 是否一致。
+- GitHub topic：至少包含 `dsh-plugin`；可加 `dsh`、`deepseek-harness`、`peer-to-peer` 便于社区发现。
+- 社区收录：`awesome-dsh-plugin` 的收录 PR（需遵循上游贡献规则）；DSH Plugin Hub 等聚合器按 `dsh-plugin` topic 自动发现。
+- 发布前需要两端同步升级插件；修改拉取 ack 协议或工具 schema 时须在 README 说明兼容性/迁移注意事项。
+- 不得把部署私钥、GitHub token 或账号凭据提交或贴入仓库。
+
+## 禁止事项
+
+- 不绕过 DSH 的审批/权限与访问控制，不把远程消息当成本机用户授权。
+- 不暴露 DSH Web 管理端口、任意文件访问或通用代理能力；只暴露固定的 peer-link 路由。
+- 不静默修改用户 profile 配置或提交用户未确认的账号/仓库操作。
+- 不向外部社区提交虚假版本号、测试凭据或无法安装的索引条目。

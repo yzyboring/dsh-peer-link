@@ -1,0 +1,55 @@
+{
+  "name": "dsh-peer-link",
+  "version": "1.0.0",
+  "private": false,
+  "description": "Bidirectional peer-to-peer messaging for DeepSeek Harness: LAN direct or a single public endpoint with pull polling.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "deepseek",
+    "peer-to-peer",
+    "messaging",
+    "lan"
+  ],
+  "author": "yzyboring (https://github.com/yzyboring)",
+  "homepage": "https://github.com/yzyboring/dsh-peer-link#readme",
+  "bugs": {
+    "url": "https://github.com/yzyboring/dsh-peer-link/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yzyboring/dsh-peer-link.git"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "test",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "icon.svg",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/config.test.js test/inbox.test.js test/peer-link.test.js test/tools.test.js test/tls.test.js",
+    "check": "node --check index.js && node --check lib/config.js && node --check lib/errors.js && node --check lib/protocol.js && node --check lib/security.js && node --check lib/transport.js && node --check lib/inbox.js && node --check lib/peer-link.js && node --check lib/tools.js"
+  },
+  "license": "MIT"
+}

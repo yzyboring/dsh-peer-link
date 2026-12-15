@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH Peer Link",
+    "description": "Connect two DSH nodes with a token-authenticated, bidirectional message bridge. On a LAN, both nodes can POST directly to each other. Across networks, one publicly reachable node listens while the other polls it by setting pollIntervalMs, so the private side needs no inbound port. Agents use peer_status, peer_send, and peer_inbox; messages arrive in a dedicated 'DSH Peer Inbox · <node>' session and wake its Agent. Configure name, listen, listen.tls, and peers (omit a peer's url for pull-only delivery) in the dsh-peer-link config row. Acceptance is not a reply. delivered=false, queued=true is only an in-memory outbox snapshot: it can be lost on restart, and queued_messages drops after the peer polls and acknowledges. Use message_id to retry safely. Remote messages consume model tokens and may use inbox-session tools; avoid automatic reply loops. No NAT traversal, relay, attachments, or guaranteed delivery across restarts."
+  }
+}
