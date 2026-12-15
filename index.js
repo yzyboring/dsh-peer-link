@@ -122,7 +122,7 @@ export function apply(ctx, rawConfig) {
   }
   const lan = new LanDiscovery({ config, addPeer: addLanPeer, logger: ctx.logger })
   ctx.effect(async () => {
-    if (config.lanEnabled !== false) {
+    if (config.enabled !== false) {
       try {
         await lan.ensureStarted()
       } catch (error) {
@@ -134,7 +134,7 @@ export function apply(ctx, rawConfig) {
     }
   }, 'dsh-peer-link: LAN discovery lifecycle')
 
-  if (Array.isArray(config.relays) && config.relays.length > 0) {
+  if (config.enabled !== false && Array.isArray(config.relays) && config.relays.length > 0) {
     ctx.effect(() => {
       let disposed = false
       let syncing = false

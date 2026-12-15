@@ -89,6 +89,30 @@ test('two nodes exchange messages in both directions and report online', async (
   })
 })
 
+test('the master switch blocks listening, probing, and sending', async () => {
+  const port = await getFreePort()
+  const token = makeToken('disabled-master-switch')
+  const config = makeNodeConfig('off-node', port, [
+    { name: 'beta', url: 'http://127.0.0.1:1', token },
+  ], { enabled: false, pollIntervalMs: 1000 })
+  const link = new PeerLink({ config, inbox: new FakeInbox('off-node') })
+  try {
+    await link.start()
+    assert.equal(link.server, undefined)
+    assert.equal(link.polling, false)
+    const status = await link.status()
+    assert.equal(status.connections_enabled, false)
+    assert.equal(status.polling_active, false)
+    assert.equal(status.peers[0].status, 'not_probed')
+    await assert.rejects(
+      link.send({ peer: 'beta', message: 'should not send' }),
+      (error) => error instanceof PeerLinkError && error.code === 'connections_disabled',
+    )
+  } finally {
+    await link.stop()
+  }
+})
+
 test('duplicate message ids are accepted once and conflicting reuse is rejected', async () => {
   await withPair(async ({ alphaConfig, betaInbox }) => {
     const peer = alphaConfig.peers[0]

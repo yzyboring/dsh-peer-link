@@ -21,7 +21,7 @@ test('normalizes defaults and peer URLs', () => {
   assert.equal(config.requestTimeoutMs, 10000)
   assert.equal(config.rateLimitPerMinute, 60)
   assert.equal(config.pollIntervalMs, 0)
-  assert.equal(config.lanEnabled, true)
+  assert.equal(config.enabled, true)
   assert.equal(config.remotePassword, undefined)
   assert.equal(config.peers[1].caFile, 'C:\\certs\\ca.pem')
   assert.equal(inboxTitleFor('office'), 'DSH Peer Inbox · office')
@@ -147,10 +147,18 @@ test('rejects invalid peer URLs, tokens, and duplicate names/tokens, but allows 
   )
 })
 
-test('validates the LAN switch and optional remote pairing password', () => {
-  assert.equal(normalizeConfig({ name: 'office' }).lanEnabled, true)
-  assert.equal(normalizeConfig({ name: 'office', lanEnabled: false }).lanEnabled, false)
+test('validates the master connection switch and optional remote pairing password', () => {
+  assert.equal(normalizeConfig({ name: 'office' }).enabled, true)
+  assert.equal(normalizeConfig({ name: 'office', enabled: false }).enabled, false)
+  assert.equal(normalizeConfig({ name: 'office', lanEnabled: false }).enabled, false)
+  assert.equal(normalizeConfig({ name: 'office', enabled: true, lanEnabled: true }).enabled, true)
+  assert.equal(normalizeConfig({ name: 'office' }).lanEnabled, undefined)
+  assert.throws(() => normalizeConfig({ name: 'office', enabled: 'yes' }), /enabled must be a boolean/)
   assert.throws(() => normalizeConfig({ name: 'office', lanEnabled: 'yes' }), /lanEnabled must be a boolean/)
+  assert.throws(
+    () => normalizeConfig({ name: 'office', enabled: true, lanEnabled: false }),
+    /must not disagree/,
+  )
   assert.equal(normalizeConfig({ name: 'office', remotePassword: '  remote-pass-123  ' }).remotePassword, 'remote-pass-123')
   assert.throws(() => normalizeConfig({ name: 'office', remotePassword: 'short' }), /8–128/)
   assert.throws(() => normalizeConfig({ name: 'office', remotePassword: 'has\u0000control' }), /control characters/)

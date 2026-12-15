@@ -16,11 +16,12 @@ After installing and enabling the plugin, open the account menu at the bottom-le
 - **Listener on by default**: the plugin listens on `0.0.0.0:43871` by default and can be discovered by other DSH nodes on the same LAN.
 - **Automatic scanning**: entering this page scans once, then rescans every 10 seconds; click **Scan again** at any time.
 - **Connect**: click **Connect** next to a discovered node; the other DSH shows a **Pairing request**, where you click **Allow**. Both sides generate and exchange a shared token, save each other as peers, and hot-reload. The waiting page refreshes and reports **Paired**.
-- **Wi-Fi-style switch**: the top of the main page resembles a phone Wi-Fi screen: a Wi-Fi icon, a **LAN auto-discovery** title, a status hint, and a switch. Green means on; when it is off, other DSH nodes can no longer discover or start pairing with this node, while configured direct peers and public relays are unaffected.
-- **My networks**: paired relays and direct peers live in a Wi-Fi-network-style list. Each relay row shows its address, **Online / Offline**, and the number of paired DSH nodes; its DSH nodes appear as subitems with their own **Online / Offline** badges and **Unpair** buttons. A green check marks an online relay row, which also offers **Edit** and **Delete relay**. Direct peers also appear here (transport shown as **Direct** or **Pull only**).
+- **Name → master switch → saved**: from top to bottom, the main page shows the node-name input, an **All connections** master switch, and a **Saved** status. The single switch controls everything: turning it off pauses the listener, polling, LAN discovery, relay directory sync, and message sending; saved names, peers, and relay entries remain. Turning it back on resumes them. The status reads **Saved** when clean and **Unsaved** while a name or advanced change has not been written. Legacy `lanEnabled` is read as a compatibility alias for this switch.
+- **My networks**: paired relays and direct peers live in a Wi-Fi-network-style list. Each relay row shows its address, **Online / Offline**, and the number of paired DSH nodes; its DSH nodes appear as subitems with their own **Online / Offline** badges and **Unpair** buttons. A green check marks an online relay row. Direct peers also appear here (transport shown as **Direct** or **Pull only**). When the master switch is off, these rows read **Off**.
+- **Manage relays**: a collapsed section below **My networks** lists saved relays and offers **Edit relay** / **Delete relay**, plus the add-relay form. Unpaired LAN nodes stay in the separate **Nearby DSH** section with their **Connect** buttons.
 - **Unpair**: click **Unpair** in **My networks** to remove the peer and save. Unpaired relay peers are not re-added by the next directory sync; enter that relay again and click **Connect to relay** (or edit the relay and save) to rediscover them.
 
-LAN discovery uses UDP `43872` and runs with the plugin whenever LAN discovery and connection are on and a suitable listener exists. One-click pairing currently supports HTTP listeners only and uses LAN HTTP, so use it only on trusted networks. Configure TLS in Advanced settings if you need an HTTPS listener.
+LAN discovery uses UDP `43872` and runs with the plugin whenever the master switch is on and a suitable HTTP listener exists. One-click pairing currently supports HTTP listeners only and uses LAN HTTP, so use it only on trusted networks. Configure TLS in Advanced settings if you need an HTTPS listener.
 
 ### Public relay (both nodes behind NAT)
 
@@ -29,7 +30,7 @@ When both DSH nodes are behind NAT but can reach the internet, connect both outb
 1. Deploy `relay/server.py` from this repository on a public server (a zero-third-party-dependency Python 3 relay listening on HTTPS port `443`; see `relay/README.md`).
 2. Install DSH Peer Link on both DSH nodes, open Settings → DSH Peer Link → **Public relay**, enter the same **Relay server address** (for example `https://your-public-ip`) and **Relay connection password**, then click **Connect to relay**.
 3. Both nodes only make outbound HTTPS requests. The relay groups clients that share a password and hands them per-peer route tokens. The plugin adds the discovered peer, saves it, and enables pull polling (`pollIntervalMs` at least `1000`). One node shows a relay with no peers yet; when the second joins it appears online automatically.
-4. To use more relays, enter another relay address and password under **Add relay network** and click **Connect to relay**. The plugin keeps all relays active simultaneously. Each relay row in **My networks** shows its address and connected DSH nodes, with **Edit relay** (change the address or password and reconnect) and **Delete relay** (also remove its peers) actions; its DSH nodes appear as subitems underneath.
+4. To use more relays, expand **Manage relays → Add relay network**, enter another relay address and password, and click **Connect to relay**. The plugin keeps all relays active simultaneously. Each relay row in **My networks** shows its address and connected DSH nodes. In **Manage relays**, **Edit relay** changes the address or password and reconnects, while **Delete relay** also removes that relay's peers; its DSH nodes appear as subitems underneath.
 
 Each relay server process uses one connection password, i.e. one group. If one server must host several groups, deploy several relay instances (different ports and passwords) and add them as separate relay addresses.
 
@@ -181,7 +182,7 @@ Address and TLS notes:
 | `maxMessageBytes` | `16384` | UTF-8 byte limit for one message body, at most 65536. Both sender and receiver enforce it; the HTTP request-body budget allows for worst-case JSON escaping. |
 | `requestTimeoutMs` | `10000` | Outbound HTTP(S) request timeout; 1000–60000. Status probes use a shorter timeout capped at 3000 ms. |
 | `rateLimitPerMinute` | `60` | Message delivery requests allowed per authenticated peer per minute; 1–600. Requests are counted before parsing/validation, so malformed, oversized, duplicate, or conflicting POSTs also consume quota; exceeding the limit returns 429 with a retry delay. |
-| `lanEnabled` | `true` | Enables LAN discovery and pairing. Setting it to `false` hides this node from scans and blocks new LAN pairing, while leaving the listener, existing manual peers, and public-relay connections unchanged. |
+| `enabled` | `true` | Master switch for all connections. When `false`, this node does not start its listener or polling loop, does not run LAN discovery, does not register or sync relay directories, and rejects `peer_send` with `connections_disabled`; saved names, peers, and relay entries remain. Legacy `lanEnabled` is still read as a compatibility alias and must agree with `enabled` when both are set. |
 | `relays` | Unset | Public relays that can stay enabled simultaneously, at most 16 entries; each is `{ url, secret, clientId, blocked? }`. `url` is unique; `secret` is its relay connection password (8–512 visible ASCII characters); `clientId` is used for directory sync; `blocked` lists that relay's unpaired peer names (at most 64). Each relay is an independent group, and `peers[].url` identifies its relay. |
 
 Notes:
@@ -196,7 +197,7 @@ Notes:
 - The inbox is discovered by **exact title** `DSH Peer Inbox · <name>`. Changing `name` creates a new inbox under the new title on next use; the old inbox is not migrated or deleted.
 - Automatic discovery skips archived inboxes with the same title, so archiving the inbox and then receiving a message may create a new same-titled session. To pause receiving, disable the plugin, remove `peers`, or disable the corresponding pushes. If you pinned `inboxSessionId`, an archived target produces an error asking you to unarchive it.
 - With both `listen: null` and `pollIntervalMs: 0`, the node can neither accept direct pushes nor poll; the log warns `cannot receive messages`. This configuration is usable for send-only nodes, but peers cannot deliver messages to this node.
-- `lanEnabled: false` disables only LAN discovery and pairing; it does not disable the listener or change `peers`, `pollIntervalMs`, or the relay connection. Adding or reconnecting a relay sets the local `pollIntervalMs` to at least `1000` and adds that relay's peer entries to `peers`.
+- `enabled: false` pauses all connections: no listener, polling, LAN discovery, or relay directory sync; `peer_send` returns `connections_disabled`; `peer_status` returns `connections_enabled: false` and skips probes. Adding or reconnecting a relay sets the local `pollIntervalMs` to at least `1000` and adds that relay's peer entries to `peers`.
 - With multiple relays, `peers[].url` points at its relay's origin and `peers[].token` is that relay's per-direction token for the pair. Every 5 seconds the plugin calls each relay's `/relay/register` concurrently to sync directories and updates the relay-managed peers independently. If one relay is temporarily unreachable, its existing peers are kept and other relays continue. Each relay's `blocked` list applies only to its own group. The older single-public-DSH `remotePassword` / `/remote-pair` configuration remains accepted for compatibility, but the settings page no longer offers it.
 
 ## Agent tools
@@ -223,7 +224,7 @@ Inbox messages use DSH's native `agent-message` source with the `relay` form; th
 
 - Apart from necessary error responses and the relay service's own `/relay/register` (authenticated by the relay connection password), every peer endpoint on the plugin itself requires `Authorization: Bearer <token>`; tokens are compared in constant time using SHA-256 digests.
 - The settings-page endpoints (`/api/peer-link/state`, `/api/peer-link/save`, `/api/peer-link/inbox`, `/api/peer-link/lan`, `/api/peer-link/remote-connect`) use DSH's owner-only exact Fetch routes, so non-owner Peers cannot read tokens or change configuration; responses are not cached. Tokens shown or edited on the page are sent only to the local owner browser.
-- LAN discovery runs on UDP `43872` whenever `lanEnabled` is true and a discoverable HTTP listener exists; it starts with the plugin, and turning it off in the main page stops discovery and pairing. Pairing requires explicit **Allow** on the receiving node; a LAN broadcast by itself is never trusted. Discovery and pending-request snapshots contain no pairing tokens. Pairing messages carry a one-time high-entropy request ID bound to the selected token; one-click LAN pairing uses LAN HTTP/UDP and is intended for trusted networks only.
+- LAN discovery runs on UDP `43872` whenever the master switch is on and a discoverable HTTP listener exists; turning the switch off stops discovery and pairing too. Pairing requires explicit **Allow** on the receiving node; a LAN broadcast by itself is never trusted. Discovery and pending-request snapshots contain no pairing tokens. Pairing messages carry a one-time high-entropy request ID bound to the selected token; one-click LAN pairing uses LAN HTTP/UDP and is intended for trusted networks only.
 - The `peers` entry matching the token determines the authenticated sender identity; `from` in the body must equal that name or the request gets 403. Forged senders and another peer's token do not work.
 - The plugin's own listener still exposes only fixed endpoints: `GET /dsh-peer-link/v1/info`, `POST /dsh-peer-link/v1/messages`, `GET /dsh-peer-link/v1/pending`, `POST /dsh-peer-link/v1/ack`, and the legacy `POST /dsh-peer-link/v1/remote-pair`, which exists only while `remotePassword` is set. The plugin exposes no DSH Web management port, file access, or general proxy capability.
 - The public relay `relay/server.py` uses its own random key to issue per-direction HMAC tokens. `/relay/register` requires the relay connection password (constant-time SHA-256 comparison and per-IP rate limiting), and message calls must carry the matching token. The relay serves only HTTPS 443 with TLS 1.2+; its directory, message queues, and registration state are in memory (queue cap 500 per recipient, messages expire after 1 hour, presence records after 10 minutes). The relay operator can read message contents; this is not end-to-end encryption.
@@ -260,6 +261,7 @@ npm test        # config, inbox, transport, pull queue, tools, TLS, settings API
 Test coverage includes:
 
 - config validation and standard-schema error structure (including rejection of the unreplaced example token placeholder);
+- master connection switch: `enabled` defaults to true, legacy `lanEnabled` maps as a compatibility alias, conflicting values are rejected; when off the node does not listen, poll, probe, or send, and `peer_status` reports `connections_enabled: false`.
 - inbox auto-creation, title discovery, explicit IDs, archive/failure errors;
 - two-node bidirectional direct messaging, auth/sender validation, content type, message size, rate limiting, deduplication/conflicts, and caller idempotency-key retries;
 - pull queue with one-way reachability (private node has no listener), ack cleanup, bidirectional exchange, multi-page pulls beyond one response budget, maximum-size messages, and rejected-message cleanup (including a batch of 256 long IDs);
@@ -287,10 +289,10 @@ Source layout:
 | `lib/tools.js` | DSH tool definitions for `peer_status`, `peer_inbox`, and `peer_send`. |
 | `lib/protocol.js` | Message format, source tagging, freezing, and deduplication helpers. |
 | `lib/security.js` | Bearer parsing and constant-time token comparison. |
-| `cordis.patch.yml` | Default bundle row (no listener, no peers). |
+| `cordis.patch.yml` | Default bundle row (master switch on, listener on `0.0.0.0:43871`, no peers). |
 | `locale/*.json`, `icon.svg` | Plugin Manager display resources. |
 
-Compatibility: `engines.dsh` is `^0.3.0-rc.2` (implemented and verified against the Host/Service APIs of the running DSH `0.3.0-rc.2`). Version `1.1.0` adds the visual settings page, its owner-only API, and LAN auto-discovery/pairing; the configuration shape is unchanged.
+Compatibility: `engines.dsh` is `^0.3.0-rc.2` (implemented and verified against the Host/Service APIs of the running DSH `0.3.0-rc.2`). Version `1.1.0` added the visual settings page, its owner-only API, and LAN auto-discovery/pairing. Version `1.4.0` uses the `enabled` master switch for all connections; legacy `lanEnabled` is read and migrated, so an old value of `false` now means all connections are off and must be re-enabled from the **All connections** switch.
 
 ## License
 

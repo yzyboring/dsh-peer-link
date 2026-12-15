@@ -33,6 +33,7 @@ function makeService(options = {}) {
       return {
         node: 'office',
         protocol: 1,
+        connections_enabled: true,
         poll_interval_ms: 0,
         polling_active: false,
         listen: { enabled: true, host: '127.0.0.1', port: 43871, tls: false },

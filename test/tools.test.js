@@ -10,6 +10,7 @@ function makeTools() {
   const statusOutput = {
     node: 'alpha',
     protocol: 1,
+    connections_enabled: true,
     poll_interval_ms: 0,
     polling_active: false,
     listen: { enabled: false },
@@ -56,6 +57,8 @@ test('exposes peer_status, peer_inbox, and peer_send with raw DSH tool definitio
     assert.equal(tool.output.schema.type, 'object')
     assert.equal(tool.host, 'independent')
   }
+  assert.equal(tools.peer_status.output.schema.properties.connections_enabled.type, 'boolean')
+  assert.ok(tools.peer_status.output.schema.required.includes('connections_enabled'))
   assert.match(tools.peer_send.description, /asynchronous/i)
   assert.ok(tools.peer_send.presentCall({ peer: 'beta', message: 'hello' }).title.length > 0)
   assert.equal(tools.peer_send.presentCall(null), undefined)

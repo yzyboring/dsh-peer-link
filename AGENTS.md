@@ -8,9 +8,9 @@
 - 目标：让两台 DSH 通过共享令牌双向通信；局域网可直连；两端都在内网时经可自行部署的公网中继（`relay/server.py`）连接，也保留一端公网可达、另一端用 `pollIntervalMs` 拉取待投递队列的模式。
 - 兼容基线：当前按运行中的 DSH `0.3.0-rc.2` 验证，`package.json` 的 `engines.dsh` 为 `^0.3.0-rc.2`。
 - 运行要求：Node.js 22+；**零第三方运行依赖**，没有构建步骤。
-- 当前用户明确要求的默认形态：bundle 不写死 `name`，省略时由 `normalizeConfig` 生成稳定的随机默认名（如 `dsh-1a2b3c4d`），且允许主页修改；bundle 默认开启 `0.0.0.0:43871` 监听、`lanEnabled: true`、局域网发现常驻（仅当 lanEnabled 且监听可用于发现时），但不预置 `peers` 或 `remotePassword`。主页面的“关闭”只设 `lanEnabled: false`，不影响已有对端/公网中继连接。
+- 当前用户明确要求的默认形态：bundle 不写死 `name`，省略时由 `normalizeConfig` 生成稳定的随机默认名（如 `dsh-1a2b3c4d`），且允许主页修改；bundle 默认开启 `enabled: true` 总开关、`0.0.0.0:43871` 监听、局域网发现常驻（仅当 enabled 且监听可用于发现时），但不预置 `peers` 或 `remotePassword`。总开关 **所有连接** 控制全部连接：关闭后不监听、不轮询、不做局域网发现、不同步中继，`peer_send` 也被拒绝；配置保留。
 - 旧版本固定 `name: dsh-node` 的配置视为旧默认名：`index.js` 在加载后自动改为 `defaultNodeName()` 并热重载；其他显式名称不得自动替换。主界面不再提供“随机生成”按钮。
-- 主界面采用用户指定的手机 Wi-Fi 设置风格：顶部为带 Wi-Fi 图标和开关的局域网发现卡片（开关开启/关闭局域网，不能再改回文字按钮）；其下 **我的网络** 以 Wi-Fi 网络行展示中继及 DSH 子项，中继行显示在线状态、绿色对勾、已配对 DSH 数、编辑中继/删除中继，DSH 子项显示在线/离线和取消配对，直连对端也列在此；**公网中继** 卡片只负责添加中继网络表单（编辑时切为编辑中继）。旧的独立“已配对节点”“已配置中继”列表不得重新引入。
+- 主界面采用用户指定的手机 Wi-Fi 设置风格，顶部顺序固定为 **名称 → 所有连接总开关 → 已保存 → 其他**：一张顶部卡依次放名称输入、带 Wi-Fi 图标的总开关、已保存/未保存状态；其下 **我的网络** 以 Wi-Fi 网络行展示中继及 DSH 子项（在线状态、绿色对勾、已配对 DSH 数；DSH 子项在线/离线和取消配对；直连对端也在此），中继行不直接放编辑/删除。编辑/删除/添加中继放在其下默认折叠的 **中继管理** details；**附近的 DSH** 只列未配对 LAN 候选并提供重新扫描；**高级设置** 折叠保留。主界面不要堆说明文字，长说明只放 README 或高级设置；旧的独立“已配对节点”“已配置中继”列表不得重新引入。
 
 ## 常用命令
 
@@ -28,7 +28,7 @@ npm test        # 配置、收件箱、传输、队列、TLS、工具、设置�
 | `index.js` | Cordis 插件入口：注入 `tools`、`sessionController`，挂载监听/轮询与三个工具。 |
 | `client.js` | DSH 设置页浏览器半边：节点/对端表单、模板、状态、保存与检测操作。 |
 | `lib/ui-api.js` | 设置页 owner-only API：状态读取、配置校验/保存、准备收件箱、公网中继连接。 |
-| `lib/lan-discovery.js` | 局域网 UDP 发现与配对：随 `lanEnabled` 启停的发现端口、显式确认、令牌交换、自动添加对端。 |
+| `lib/lan-discovery.js` | 局域网 UDP 发现与配对：随 `enabled` 总开关启停的发现端口、显式确认、令牌交换、自动添加对端。 |
 | `lib/relay.js` | 公网中继客户端：注册/目录同步、按对端令牌合并与 relay 配置校验辅助。 |
 | `relay/server.py`、`relay/README.md` | 可自行部署的零依赖公网中继及部署文档。 |
 | `lib/config.js` | 配置默认值、严格校验、Standard Schema 适配、收件箱标题规则。 |
@@ -40,7 +40,7 @@ npm test        # 配置、收件箱、传输、队列、TLS、工具、设置�
 | `lib/security.js` | Bearer 解析、token 摘要与常量时间比较。 |
 | `locale/*.json`、`icon.svg` | 插件管理器展示资源。 |
 | `test/` | Node 内置测试运行器的回归测试与 TLS 测试证书。 |
-| `cordis.patch.yml` | bundle 默认挂载行；默认监听 `0.0.0.0:43871`、`lanEnabled: true`、无对端。 |
+| `cordis.patch.yml` | bundle 默认挂载行；默认监听 `0.0.0.0:43871`、`enabled: true`、无对端。 |
 
 ## 代码约定
 
@@ -51,9 +51,10 @@ npm test        # 配置、收件箱、传输、队列、TLS、工具、设置�
 - 异常不要静默吞掉；面向用户/模型的错误要包含可行动的说明；保留稳定错误 code（如 `peer_timeout`、`inbox_unavailable`）。
 - 设置页通过 `settings.section` / `settings.section.icon` slot 与 `ctx.locale` 字典展示；可见文案需保持中英同步。配置必须经 `configEditor.edit` 校验并写入，不要在 UI 中直接改 profile 文件。
 - 设置页接口只注册在 `ctx.connection.fetch` 的 owner-only 精确路由上，不新增匿名配置/令牌路由。
-- 局域网发现按用户要求随 `lanEnabled: true` 且可用监听时常驻 UDP `43872`；主页面关闭开关后必须停止发现与配对。发现/待确认快照不得包含令牌；收到配对请求必须由接收方显式确认后才可写入对端配置。
+- 总开关 `enabled`（默认 true）管理所有连接：`false` 时 `PeerLink.start` 不启动监听/轮询，`index.js` 不启动 LAN 发现与中继同步，`PeerLink.send` 抛 `connections_disabled`，`peer_status` 返回 `connections_enabled: false` 且不探测对端。旧字段 `lanEnabled` 作为兼容别名在 `normalizeConfig` 中迁移（与 `enabled` 同时设置时必须一致），不再是独立的局域网开关。
+- 局域网发现随 `enabled: true` 且可用监听时常驻 UDP `43872`；总开关关闭必须停止发现与配对。发现/待确认快照不得包含令牌；收到配对请求必须由接收方显式确认后才可写入对端配置。
 - 公网多中继：顶层 `relays` 数组（最多 16 项，每项 `{ url, secret, clientId, blocked? }`，URL 唯一）是规范配置；可同时启用多个中继，每项是独立组（同 URL + 同密码的 DSH 才能互相发现；当前不支持同一中继多组）。旧 `relayUrl`/`relaySecret`/`relayClientId`/`relayBlocked` 在 `normalizeConfig` 中迁移为一个 `relays` 项，保存时写回 `relays`。插件每 5 秒并发调用 `/relay/register` 同步全部中继并分别合并目录，某个中继失败时保留它已有对端；`pollIntervalMs` 至少 1000。`peers[].url` 是中继 URL，已配对节点按该 URL 区分所属中继。中继用独立签名密钥签发按对端定向 HMAC 令牌；`/relay/register` 密码常量时间比较、按 IP 限流，消息 1 小时、在线记录 10 分钟过期，队列每接收端上限 500。
-- 中继管理：设置页支持添加、编辑、删除；编辑可改地址和密码并重新注册（`relayConnect` 的 `previousUrl`），重新连接清空该中继的 `blocked`；删除中继同时删除它的所有对端。取消配对只把对端名加入该中继自己的 `blocked`（最多 64，目录同步跳过），不影响其他中继；局域网对端只删除本地 peer。
+- 中继管理：设置页的折叠 **中继管理** 区域支持添加、编辑、删除；编辑可改地址和密码并重新注册（`relayConnect` 的 `previousUrl`），重新连接清空该中继的 `blocked`；删除中继同时删除它的所有对端。取消配对只把对端名加入该中继自己的 `blocked`（最多 64，目录同步跳过），不影响其他中继；局域网对端只删除本地 peer。
 - 旧版 `remotePassword` / `/remote-pair` 兼容代码保留，但主界面不再展示；不得把中继密码或令牌写入日志。中继管理员可读取消息内容（非端到端加密），需在文档中说明。
 - 禁止破坏性 Git 命令（如 `git reset`、`git checkout --`）。
 - 未获得用户明确要求时不要 `git commit` / `git push`；本次公开发布任务属于用户明确授权范围。
