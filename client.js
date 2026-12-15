@@ -131,6 +131,13 @@ window.__ModuleLoader__.load({
       errInboxId: '必须是非空的可见会话 ID',
       lanTitle: '局域网自动发现',
       lanDescription: '同一局域网内会主动发现其他 DSH，不用手动填写地址或令牌。',
+      pairedTitle: '已配对节点',
+      pairedSummary: '共 {total} 个 · {online} 个在线',
+      pairedNone: '还没有已配对节点。',
+      pairedViaRelay: '公网中继',
+      pairedViaDirect: '直连',
+      pairedViaPull: '仅拉取',
+      lanNoUnpaired: '没有发现未配对的新 DSH；已配对的节点见下方“已配对节点”。',
       lanNeedListener: '本机还没有向局域网开放监听。',
       lanNeedListenerHint: '点击后会使用 0.0.0.0 的 HTTP 监听（默认端口 43871）并开始扫描；仅建议在可信局域网使用。',
       lanEnable: '开启并扫描局域网',
@@ -191,9 +198,9 @@ window.__ModuleLoader__.load({
       wanConnected: '中继连接成功；另一台 DSH 连接同一中继后会自动加入。',
       wanFailed: '中继连接失败：',
       wanHttpsHint: '请使用 https:// 中继地址；连接密码由中继管理员提供。',
-      relayConnectedTitle: '中继已配置',
+      relayConnectedTitle: '中继服务已启用',
       relayConnectedTo: '中继地址：',
-      relayWaiting: '已连接中继，等待另一台 DSH 加入同一中继。',
+      relayWaiting: '中继已启用，当前没有通过中继连接的对端。',
       relayPeers: '已发现中继对端：',
       moreSettings: '更多字段与限额（可选）',
       advancedIntro: '以下为手动配置和详细状态；普通使用可以忽略。',
@@ -322,6 +329,13 @@ window.__ModuleLoader__.load({
       errInboxId: 'must be a non-empty visible Session ID',
       lanTitle: 'LAN auto-discovery',
       lanDescription: 'Other DSH nodes on the same LAN are discovered automatically; no addresses or tokens to type.',
+      pairedTitle: 'Paired nodes',
+      pairedSummary: '{total} paired · {online} online',
+      pairedNone: 'No paired nodes yet.',
+      pairedViaRelay: 'Public relay',
+      pairedViaDirect: 'Direct',
+      pairedViaPull: 'Pull only',
+      lanNoUnpaired: 'No new unpaired DSH nodes found; paired nodes are listed in “Paired nodes” below.',
       lanNeedListener: 'This node is not listening on the LAN yet.',
       lanNeedListenerHint: 'This enables an HTTP listener on 0.0.0.0 (default port 43871) and starts scanning. Use it only on a trusted LAN.',
       lanEnable: 'Enable and scan LAN',
@@ -382,9 +396,9 @@ window.__ModuleLoader__.load({
       wanConnected: 'Relay connected. The other DSH will join automatically when it connects to the same relay.',
       wanFailed: 'Relay connection failed: ',
       wanHttpsHint: 'Use an https:// relay address; the connection password is provided by the relay administrator.',
-      relayConnectedTitle: 'Relay configured',
+      relayConnectedTitle: 'Relay enabled',
       relayConnectedTo: 'Relay address: ',
-      relayWaiting: 'Connected to the relay; waiting for the other DSH to join.',
+      relayWaiting: 'Relay is enabled; no peers are connected through the relay yet.',
       relayPeers: 'Discovered relay peers: ',
       moreSettings: 'More fields and limits (optional)',
       advancedIntro: 'Manual configuration and detailed status. You can ignore this for normal use.',
@@ -714,6 +728,7 @@ window.__ModuleLoader__.load({
       const lanOutgoingRef = useRef([])
       const dirtyRef = useRef(false)
       const statusRef = useRef(null)
+      const probingRef = useRef(false)
       dirtyRef.current = dirty
       statusRef.current = status
 
@@ -740,6 +755,8 @@ window.__ModuleLoader__.load({
       }
 
       async function runProbe() {
+        if (probingRef.current) return
+        probingRef.current = true
         setProbing(true)
         setProbeError(null)
         try {
@@ -749,6 +766,7 @@ window.__ModuleLoader__.load({
         } catch (error) {
           setProbeError(messageOf(error))
         } finally {
+          probingRef.current = false
           setProbing(false)
         }
       }
@@ -772,6 +790,15 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         void loadInitial()
       }, [])
+
+      const peerCount = status?.peers?.length ?? 0
+      useEffect(() => {
+        if (peerCount === 0) return undefined
+        const timer = window.setInterval(() => {
+          if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void runProbe()
+        }, 15_000)
+        return () => { window.clearInterval(timer) }
+      }, [peerCount])
 
       useEffect(() => {
         if (!lanPolling) {
@@ -1069,20 +1096,10 @@ window.__ModuleLoader__.load({
         }, t('pairCanceled'))
       }
 
-      async function cancelLanPair(node) {
+      async function cancelPeer(peer) {
         if (saving || draft === null) return
-        const matched = draft.peers.filter((peer) => peer.name === node.name || peer.url === node.url)
-        if (matched.length === 0) return
-        const relayUrl = draft.relayUrl.trim()
-        await cancelPairNames(
-          matched.map((peer) => peer.name),
-          matched.filter((peer) => relayUrl !== '' && peer.url === relayUrl).map((peer) => peer.name),
-        )
-      }
-
-      async function cancelRelayPair(peer) {
-        if (saving || draft === null) return
-        await cancelPairNames([peer.name], [peer.name])
+        const isRelay = draft.relayUrl.trim() !== '' && peer.url === draft.relayUrl.trim()
+        await cancelPairNames([peer.name], isRelay ? [peer.name] : [])
       }
 
       async function saveRemotePassword() {
@@ -1214,6 +1231,7 @@ window.__ModuleLoader__.load({
 
       const peerStatusList = status.peers ?? []
       const lanNodes = lan?.nodes ?? []
+      const lanNearbyNodes = lanNodes.filter((node) => !peerStatusList.some((peer) => peer.name === node.name || peer.url === node.url))
       const lanIncoming = lan?.incoming ?? []
       const lanOutgoing = lan?.outgoing ?? []
       const listenerUsesTls = listen.enabled === true && listen.tls === true
@@ -1291,8 +1309,9 @@ window.__ModuleLoader__.load({
         if (lan?.error !== null && lan?.error !== undefined) {
           lanContent.push(h('div', { className: 'dshpl-warning', key: 'lan-backend-error' }, lan.error))
         }
-        if (lanNodes.length === 0 && lanIncoming.length === 0 && lanOutgoing.length === 0) {
-          lanContent.push(h('div', { className: 'dshpl-empty', key: 'lan-empty' }, t('lanNoNodes')))
+        if (lanNearbyNodes.length === 0 && lanIncoming.length === 0 && lanOutgoing.length === 0) {
+          lanContent.push(h('div', { className: 'dshpl-empty', key: 'lan-empty' },
+            t(peerStatusList.length === 0 ? 'lanNoNodes' : 'lanNoUnpaired')))
         }
         if (lanIncoming.length > 0) {
           lanContent.push(h('div', { className: 'dshpl-lan-block', key: 'lan-incoming' },
@@ -1320,24 +1339,12 @@ window.__ModuleLoader__.load({
             )),
           ))
         }
-        if (lanNodes.length > 0) {
+        if (lanNearbyNodes.length > 0) {
           lanContent.push(h('div', { className: 'dshpl-lan-block', key: 'lan-nodes' },
-            lanNodes.map((node) => {
-              const alreadyConfigured = peerStatusList.some((peer) => peer.name === node.name || peer.url === node.url)
+            lanNearbyNodes.map((node) => {
               const pairingThisNode = lanOutgoing.some((pending) => pending.peerName === node.name)
               let action
-              if (alreadyConfigured) {
-                action = h('div', { className: 'dshpl-lan-actions' },
-                  h('span', { className: 'dshpl-muted' }, t('lanConfigured')),
-                  h('button', {
-                    type: 'button',
-                    className: 'dshpl-btn dshpl-btn-small',
-                    disabled: saving || lanBusy !== null,
-                    onClick: () => { void cancelLanPair(node) },
-                  }, t('unpair')),
-                )
-              }
-              else if (node.tls) action = h('span', { className: 'dshpl-muted' }, t('lanTlsNode'))
+              if (node.tls) action = h('span', { className: 'dshpl-muted' }, t('lanTlsNode'))
               else if (pairingThisNode) action = h('span', { className: 'dshpl-muted' }, t('lanWaitingTitle'))
               else {
                 action = h('button', {
@@ -1391,6 +1398,44 @@ window.__ModuleLoader__.load({
           lan?.discovering === true ? h('span', { className: 'dshpl-caption' }, t('lanScanning')) : null,
         ),
         h('div', { className: 'dshpl-card' }, lanContent),
+      )
+
+      const onlinePeerCount = peerStatusList.filter((peer) => peer.status === 'online').length
+      const pairedSummaryText = peerStatusList.length === 0
+        ? null
+        : t('pairedSummary')
+          .replace('{total}', String(peerStatusList.length))
+          .replace('{online}', String(onlinePeerCount))
+      const pairedSection = h('section', { className: 'dshpl-group' },
+        h('div', { className: 'dshpl-group-head' },
+          h('h3', { className: 'dshpl-group-title' }, t('pairedTitle')),
+          pairedSummaryText !== null ? h('span', { className: 'dshpl-caption' }, pairedSummaryText) : null,
+        ),
+        h('div', { className: 'dshpl-card' },
+          peerStatusList.length === 0
+            ? h('div', { className: 'dshpl-empty' }, t('pairedNone'))
+            : peerStatusList.map((peer) => {
+                const statusKey = peer.status ?? 'not_probed'
+                const isRelay = draft.relayUrl !== '' && peer.url === draft.relayUrl
+                const transport = isRelay ? t('pairedViaRelay') : peer.url === undefined ? t('pairedViaPull') : t('pairedViaDirect')
+                return h('div', { className: 'dshpl-lan-node dshpl-paired-node', key: peer.name },
+                  h('div', { className: 'dshpl-lan-node-info' },
+                    h('div', { className: 'dshpl-paired-head' },
+                      h('strong', { className: 'dshpl-paired-name' }, peer.name),
+                      h('span', { className: `dshpl-badge dshpl-badge-${statusKey}` }, t(STATUS_KEYS[statusKey] ?? 'statusNotProbed')),
+                      h('span', { className: 'dshpl-transport' }, transport),
+                    ),
+                    peer.url !== undefined ? h('code', { className: 'dshpl-url' }, peer.url) : null,
+                  ),
+                  h('button', {
+                    type: 'button',
+                    className: 'dshpl-btn dshpl-btn-small',
+                    disabled: saving || probing,
+                    onClick: () => { void cancelPeer(peer) },
+                  }, t('unpair')),
+                )
+              })
+        ),
       )
 
       const statusSection = h('section', { className: 'dshpl-group' },
@@ -1753,25 +1798,12 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'dshpl-lan-block' },
                 h('div', { className: 'dshpl-lan-block-title' }, t('relayConnectedTitle')),
                 h('div', { className: 'dshpl-hint' }, `${t('relayConnectedTo')}${draft.relayUrl}`),
-                relayPeers.length > 0
-                  ? h('div', { className: 'dshpl-lan-block' },
-                      h('div', { className: 'dshpl-lan-block-title' }, t('relayPeers')),
-                      relayPeers.map((peer) => h('div', { className: 'dshpl-lan-node', key: peer.name },
-                        h('div', { className: 'dshpl-lan-node-info' },
-                          h('strong', null, peer.name),
-                          h('code', { className: 'dshpl-url' }, peer.url),
-                        ),
-                        h('button', {
-                          type: 'button',
-                          className: 'dshpl-btn dshpl-btn-small',
-                          disabled: saving,
-                          onClick: () => { void cancelRelayPair(peer) },
-                        }, t('unpair')),
-                      )),
-                    )
-                  : (draft.relayBlocked ?? []).length > 0
-                    ? h('div', { className: 'dshpl-hint' }, `${t('relayBlockedPeers')}${draft.relayBlocked.join('、')}${t('relayBlockedHint')}`)
-                    : h('div', { className: 'dshpl-hint' }, t('relayWaiting')),
+                relayPeers.length === 0 && (draft.relayBlocked ?? []).length === 0
+                  ? h('div', { className: 'dshpl-hint' }, t('relayWaiting'))
+                  : null,
+                (draft.relayBlocked ?? []).length > 0
+                  ? h('div', { className: 'dshpl-hint' }, `${t('relayBlockedPeers')}${draft.relayBlocked.join('、')}${t('relayBlockedHint')}`)
+                  : null,
               )
             : null,
           h('div', { className: 'dshpl-lan-block' },
@@ -1859,6 +1891,7 @@ window.__ModuleLoader__.load({
           ),
           noticeNode,
           lanSection,
+          pairedSection,
           wanSection,
           advancedDetails,
         ),
@@ -2013,6 +2046,10 @@ window.__ModuleLoader__.load({
 .dshpl-lan-request { flex-direction: column; align-items: stretch; }
 .dshpl-lan-request-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .dshpl-lan-node-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.dshpl-paired-node { align-items: flex-start; }
+.dshpl-paired-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.dshpl-paired-name { font-size: 13px; }
+.dshpl-transport { font-size: 11px; line-height: 1.6; color: var(--dsw-alias-label-secondary); padding: 1px 7px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px; white-space: nowrap; }
 .dshpl-lan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .dshpl-peer-list { display: flex; flex-direction: column; gap: 10px; }
 .dshpl-peer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
