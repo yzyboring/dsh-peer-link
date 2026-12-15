@@ -36,6 +36,17 @@ test('normalizes relay origins and merges relay directories without touching man
     peers: [{ name: 'other-node', token: TOKEN }],
   })
   assert.deepEqual(migrated.peers, [{ name: 'other-node', url: 'https://relay.example.com', token: TOKEN }])
+  const blocked = normalizeConfig({
+    name: 'this-node',
+    relayUrl: 'https://relay.example.com',
+    relaySecret: 'relay-pass-123',
+    relayClientId: 'client_abcdef123456',
+    relayBlocked: ['other-node'],
+  })
+  assert.equal(mergeRelayPeers(blocked, {
+    url: 'https://relay.example.com',
+    peers: [{ name: 'other-node', token: TOKEN }],
+  }), null)
 })
 
 test('relayConnect registers with the relay and saves relay fields and peer tokens', async () => {
@@ -65,7 +76,7 @@ test('relayConnect registers with the relay and saves relay fields and peer toke
   })
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve))
   try {
-    const config = normalizeConfig({ name: 'this-node', peers: [] })
+    const config = normalizeConfig({ name: 'this-node', peers: [], relayBlocked: ['stale-peer'] })
     let edited
     const ctx = {
       fiber: { entry: { options: { id: 'dsh-peer-link' } } },
@@ -85,6 +96,7 @@ test('relayConnect registers with the relay and saves relay fields and peer toke
     assert.equal(edited.relayUrl, `http://127.0.0.1:${port}`)
     assert.equal(edited.relaySecret, 'relay-pass-123')
     assert.equal(edited.relayClientId, received[0].clientId)
+    assert.equal(edited.relayBlocked, undefined)
     assert.equal(edited.pollIntervalMs, 1000)
     assert.deepEqual(edited.peers.map((peer) => peer.name), ['other-node'])
     assert.equal(edited.peers[0].url, `http://127.0.0.1:${port}`)

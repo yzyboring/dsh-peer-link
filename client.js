@@ -81,6 +81,10 @@ window.__ModuleLoader__.load({
       caFileHint: '只有访问使用自签或私有 CA 的 HTTPS 对端时才需要。',
       caFilePlaceholder: '例如 C:\\dsh-tls\\ca.pem',
       removePeer: '移除此对端',
+      unpair: '取消配对',
+      pairCanceled: '已取消配对。',
+      relayBlockedPeers: '已取消配对：',
+      relayBlockedHint: '。重新点“一键连接中继”可重新发现。',
       addPeer: '添加对端',
       noPeers: '还没有对端。点击“添加对端”开始。',
       advanced: '高级设置',
@@ -268,6 +272,10 @@ window.__ModuleLoader__.load({
       caFileHint: 'Needed only for an HTTPS peer with a self-signed certificate or a private CA.',
       caFilePlaceholder: 'for example C:\\dsh-tls\\ca.pem',
       removePeer: 'Remove peer',
+      unpair: 'Unpair',
+      pairCanceled: 'Unpaired.',
+      relayBlockedPeers: 'Unpaired: ',
+      relayBlockedHint: '. Click “Connect to relay” again to rediscover.',
       addPeer: 'Add peer',
       noPeers: 'No peers yet. Click “Add peer” to start.',
       advanced: 'Advanced settings',
@@ -577,6 +585,7 @@ window.__ModuleLoader__.load({
         relayUrl: typeof config.relayUrl === 'string' ? config.relayUrl : '',
         relaySecret: typeof config.relaySecret === 'string' ? config.relaySecret : '',
         relayClientId: typeof config.relayClientId === 'string' ? config.relayClientId : '',
+        relayBlocked: Array.isArray(config.relayBlocked) ? config.relayBlocked.filter((name) => typeof name === 'string') : [],
       }
     }
 
@@ -615,6 +624,7 @@ window.__ModuleLoader__.load({
         ...(draft.relayUrl.trim() !== '' && draft.relaySecret.trim() !== '' && draft.relayClientId.trim() !== ''
           ? { relayUrl: draft.relayUrl.trim(), relaySecret: draft.relaySecret.trim(), relayClientId: draft.relayClientId.trim() }
           : {}),
+        ...(Array.isArray(draft.relayBlocked) && draft.relayBlocked.length > 0 ? { relayBlocked: draft.relayBlocked } : {}),
       }
     }
 
@@ -873,7 +883,18 @@ window.__ModuleLoader__.load({
       }
 
       function removePeer(index) {
-        setDraft((previous) => ({ ...previous, peers: previous.peers.filter((_, peerIndex) => peerIndex !== index) }))
+        setDraft((previous) => {
+          const peer = previous.peers[index]
+          const isRelayPeer = peer !== undefined && previous.relayUrl.trim() !== ''
+            && peer.url.trim() === previous.relayUrl.trim()
+          return {
+            ...previous,
+            peers: previous.peers.filter((_, peerIndex) => peerIndex !== index),
+            relayBlocked: isRelayPeer
+              ? [...new Set([...(previous.relayBlocked ?? []), peer.name.trim()])]
+              : previous.relayBlocked ?? [],
+          }
+        })
         markEdited()
         setCopiedPeer(null)
       }
@@ -930,7 +951,7 @@ window.__ModuleLoader__.load({
         throw new UiRequestError('The settings API did not answer after saving.', 0)
       }
 
-      async function save(event, candidateDraft = draft) {
+      async function save(event, candidateDraft = draft, successText = null) {
         if (event !== undefined) event.preventDefault()
         if (saving) return
         setNotice(null)
@@ -958,13 +979,13 @@ window.__ModuleLoader__.load({
             const confirmed = await waitForSavedConfig(payload)
             if (confirmed === null) throw error
             applyState(confirmed, true)
-            setNotice({ kind: 'success', text: t('saved') })
+            setNotice({ kind: 'success', text: successText ?? t('saved') })
             if ((confirmed.status?.peers ?? []).some((peer) => typeof peer.url === 'string')) void runProbe()
             return
           }
           const next = await readFreshState()
           applyState(next, true)
-          setNotice({ kind: 'success', text: t('saved') })
+          setNotice({ kind: 'success', text: successText ?? t('saved') })
           if ((next.status?.peers ?? []).some((peer) => typeof peer.url === 'string')) void runProbe()
         } catch (error) {
           setNotice({ kind: 'error', text: t('saveFailed') + describeApiError(error, t) })
@@ -1034,6 +1055,34 @@ window.__ModuleLoader__.load({
         }
         if (nextName === status?.node) return
         await save(undefined, { ...draft, name: nextName })
+      }
+
+      async function cancelPairNames(names, blockNames) {
+        if (saving || draft === null) return
+        const removing = new Set(names)
+        if (removing.size === 0) return
+        const blocked = new Set([...(draft.relayBlocked ?? []), ...blockNames])
+        await save(undefined, {
+          ...draft,
+          peers: draft.peers.filter((peer) => !removing.has(peer.name)),
+          relayBlocked: [...blocked],
+        }, t('pairCanceled'))
+      }
+
+      async function cancelLanPair(node) {
+        if (saving || draft === null) return
+        const matched = draft.peers.filter((peer) => peer.name === node.name || peer.url === node.url)
+        if (matched.length === 0) return
+        const relayUrl = draft.relayUrl.trim()
+        await cancelPairNames(
+          matched.map((peer) => peer.name),
+          matched.filter((peer) => relayUrl !== '' && peer.url === relayUrl).map((peer) => peer.name),
+        )
+      }
+
+      async function cancelRelayPair(peer) {
+        if (saving || draft === null) return
+        await cancelPairNames([peer.name], [peer.name])
       }
 
       async function saveRemotePassword() {
@@ -1277,7 +1326,17 @@ window.__ModuleLoader__.load({
               const alreadyConfigured = peerStatusList.some((peer) => peer.name === node.name || peer.url === node.url)
               const pairingThisNode = lanOutgoing.some((pending) => pending.peerName === node.name)
               let action
-              if (alreadyConfigured) action = h('span', { className: 'dshpl-muted' }, t('lanConfigured'))
+              if (alreadyConfigured) {
+                action = h('div', { className: 'dshpl-lan-actions' },
+                  h('span', { className: 'dshpl-muted' }, t('lanConfigured')),
+                  h('button', {
+                    type: 'button',
+                    className: 'dshpl-btn dshpl-btn-small',
+                    disabled: saving || lanBusy !== null,
+                    onClick: () => { void cancelLanPair(node) },
+                  }, t('unpair')),
+                )
+              }
               else if (node.tls) action = h('span', { className: 'dshpl-muted' }, t('lanTlsNode'))
               else if (pairingThisNode) action = h('span', { className: 'dshpl-muted' }, t('lanWaitingTitle'))
               else {
@@ -1694,9 +1753,25 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'dshpl-lan-block' },
                 h('div', { className: 'dshpl-lan-block-title' }, t('relayConnectedTitle')),
                 h('div', { className: 'dshpl-hint' }, `${t('relayConnectedTo')}${draft.relayUrl}`),
-                h('div', { className: 'dshpl-hint' }, relayPeers.length === 0
-                  ? t('relayWaiting')
-                  : `${t('relayPeers')}${relayPeers.map((peer) => peer.name).join('、')}`),
+                relayPeers.length > 0
+                  ? h('div', { className: 'dshpl-lan-block' },
+                      h('div', { className: 'dshpl-lan-block-title' }, t('relayPeers')),
+                      relayPeers.map((peer) => h('div', { className: 'dshpl-lan-node', key: peer.name },
+                        h('div', { className: 'dshpl-lan-node-info' },
+                          h('strong', null, peer.name),
+                          h('code', { className: 'dshpl-url' }, peer.url),
+                        ),
+                        h('button', {
+                          type: 'button',
+                          className: 'dshpl-btn dshpl-btn-small',
+                          disabled: saving,
+                          onClick: () => { void cancelRelayPair(peer) },
+                        }, t('unpair')),
+                      )),
+                    )
+                  : (draft.relayBlocked ?? []).length > 0
+                    ? h('div', { className: 'dshpl-hint' }, `${t('relayBlockedPeers')}${draft.relayBlocked.join('、')}${t('relayBlockedHint')}`)
+                    : h('div', { className: 'dshpl-hint' }, t('relayWaiting')),
               )
             : null,
           h('div', { className: 'dshpl-lan-block' },

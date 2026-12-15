@@ -16,6 +16,7 @@ After installing and enabling the plugin, open the account menu at the bottom-le
 - **Listener on by default**: the plugin listens on `0.0.0.0:43871` by default and can be discovered by other DSH nodes on the same LAN.
 - **Automatic scanning**: entering this page scans once, then rescans every 10 seconds; click **Scan again** at any time.
 - **Connect**: click **Connect** next to a discovered node; the other DSH shows a **Pairing request**, where you click **Allow**. Both sides generate and exchange a shared token, save each other as peers, and hot-reload. The waiting page refreshes and reports **Paired**.
+- **Unpair**: configured nodes show **Configured** and an **Unpair** button; clicking it removes the peer and saves immediately. Relay peers also have **Unpair** in the **Relay configured** area; unpaired relay peers are not re-added by the next directory sync. Click **Connect to relay** again to rediscover them.
 - **Turn off**: the **Turn off** button on the main page stops LAN discovery and pairing. Other DSH nodes can no longer discover or start pairing with this node; existing manual peers and public-relay connections are unaffected. Click **Turn on** to resume.
 
 LAN discovery uses UDP `43872` and runs with the plugin whenever LAN discovery and connection are on and a suitable listener exists. One-click pairing currently supports HTTP listeners only and uses LAN HTTP, so use it only on trusted networks. Configure TLS in Advanced settings if you need an HTTPS listener.
@@ -180,6 +181,7 @@ Address and TLS notes:
 | `relayUrl` | Unset | HTTP(S) origin of the public relay (normally `https://public-ip` or a domain). Must be set together with `relaySecret` and `relayClientId`. |
 | `relaySecret` | Unset | Relay connection password (8–512 visible ASCII characters); stored in this node's profile and sent only in HTTPS request bodies. |
 | `relayClientId` | Unset | Random client ID assigned by the relay for directory sync and per-peer token issuance. |
+| `relayBlocked` | Unset | Names of unpaired relay peers (at most 64). Directory sync skips these names to prevent automatic re-pairing. Clicking **Connect to relay** again clears the list. |
 
 Notes:
 

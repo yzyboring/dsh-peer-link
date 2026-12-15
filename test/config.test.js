@@ -208,6 +208,18 @@ test('validates the optional public relay configuration fields', () => {
   assert.equal(config.relayUrl, 'https://relay.example.com')
   assert.equal(config.relaySecret, 'relay-secret-123')
   assert.equal(config.relayClientId, 'client_abcdef123456')
+  assert.equal(normalizeConfig({
+    name: 'office',
+    relayBlocked: ['other-node', 'other-node', 'another-node'],
+  }).relayBlocked.length, 2)
+  assert.throws(
+    () => normalizeConfig({ name: 'office', relayBlocked: 'other-node' }),
+    /relayBlocked must be an array/,
+  )
+  assert.throws(
+    () => normalizeConfig({ name: 'office', relayBlocked: ['bad name'] }),
+    /blocked peer name/,
+  )
   assert.equal(normalizeConfig({ name: 'office' }).relayUrl, undefined)
   assert.throws(
     () => normalizeConfig({ name: 'office', relayUrl: 'https://relay.example.com', relaySecret: 'relay-secret-123' }),
